@@ -30,6 +30,13 @@
 **Reason:** Consistent weekly email builds habit and brand. Real-time is high unsubscribe-risk.
 **Consequences:** Newsletter sends once per week. Real-time organiser notifications are a future feature.
 
+## ADR-007: Eventbrite Playwright scraper instead of API
+**Date:** 2026-03-28
+**Decision:** Scrape Eventbrite's public Bristol tech events page using Playwright instead of the official API.
+**Reason:** Eventbrite gates API key generation behind having a published event on the account. The `/d/` browse path is explicitly permitted by Eventbrite's robots.txt. The page embeds `window.__SERVER_DATA__` JSON containing full event data — this is more reliable than CSS selectors and is the same data served to all users publicly.
+**Attribution:** Every canonical event links back to the original Eventbrite ticket URL. No content is reproduced beyond title, date, venue, and summary.
+**Consequences:** Playwright dependency required in production. Scraper may break if Eventbrite changes their `__SERVER_DATA__` key name — fixture tests will catch this immediately.
+
 ## ADR-006: Sponsored events schema
 **Date:** 2026-03-28
 **Decision:** Add `is_sponsored` and `sponsor_expires_at` to `canonical_events` from day one.
