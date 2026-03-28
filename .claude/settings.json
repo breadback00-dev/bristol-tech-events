@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "npm run test",
+      "npm run test:watch",
+      "npm run build",
+      "npm run lint",
+      "npm run format",
+      "npm run db:types",
+      "npx prettier --write .",
+      "npx inngest-cli@latest dev"
+    ],
+    "deny": [
+      "curl.*raw_events.*UPDATE",
+      "supabase.*raw_events.*update"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx prettier --write . --log-level silent || true"
+          }
+        ]
+      }
+    ]
+  }
+}
