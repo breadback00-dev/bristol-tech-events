@@ -1,6 +1,9 @@
 import { ingestSource, getActiveSourceId, type IngestResult } from './index'
 import { MeetupRssAdapter } from '@/src/adapters/meetup-rss'
 import { EventbriteScraperAdapter } from '@/src/adapters/eventbrite-scraper'
+import { TechSparkScraperAdapter } from '@/src/adapters/techspark-scraper'
+import { EngineShedScraperAdapter } from '@/src/adapters/engine-shed-scraper'
+import { SETsquaredScraperAdapter } from '@/src/adapters/setsquared-scraper'
 
 /**
  * Runs all active adapters sequentially.
@@ -35,6 +38,48 @@ export async function runAllAdapters(): Promise<IngestResult[]> {
     )
   } else {
     console.warn('[run-all] Eventbrite source not found or inactive — skipping')
+  }
+
+  // --- techSPARK scraper ---
+  const techSparkSourceId = await getActiveSourceId('techSPARK')
+  if (techSparkSourceId) {
+    console.log('[run-all] Starting techSPARK scraper ingestion...')
+    const adapter = new TechSparkScraperAdapter(techSparkSourceId)
+    const result = await ingestSource(adapter)
+    results.push(result)
+    console.log(
+      `[run-all] techSPARK: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
+    )
+  } else {
+    console.warn('[run-all] techSPARK source not found or inactive — skipping')
+  }
+
+  // --- Engine Shed scraper ---
+  const engineShedSourceId = await getActiveSourceId('Engine Shed')
+  if (engineShedSourceId) {
+    console.log('[run-all] Starting Engine Shed scraper ingestion...')
+    const adapter = new EngineShedScraperAdapter(engineShedSourceId)
+    const result = await ingestSource(adapter)
+    results.push(result)
+    console.log(
+      `[run-all] Engine Shed: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
+    )
+  } else {
+    console.warn('[run-all] Engine Shed source not found or inactive — skipping')
+  }
+
+  // --- SETsquared scraper ---
+  const setsquaredSourceId = await getActiveSourceId('SETsquared Bristol')
+  if (setsquaredSourceId) {
+    console.log('[run-all] Starting SETsquared scraper ingestion...')
+    const adapter = new SETsquaredScraperAdapter(setsquaredSourceId)
+    const result = await ingestSource(adapter)
+    results.push(result)
+    console.log(
+      `[run-all] SETsquared: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
+    )
+  } else {
+    console.warn('[run-all] SETsquared source not found or inactive — skipping')
   }
 
   return results

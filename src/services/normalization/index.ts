@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase'
 import { decideBristolLocation } from './location-filter'
 import { normalizeDates, isUpcoming } from './date-normalizer'
 import { inferTags } from './tag-inferrer'
+import { runDeduplicationPipeline } from '../deduplication/pipeline'
 
 export interface NormalizationResult {
   processed: number
@@ -182,6 +183,9 @@ export async function runNormalization(): Promise<NormalizationResult> {
         tags.map((tag) => ({ canonical_event_id: canonicalId, tag }))
       )
     }
+
+    // 10. Run deduplication pipeline (tiers 1–3)
+    await runDeduplicationPipeline(canonicalId)
 
     result.created++
   }

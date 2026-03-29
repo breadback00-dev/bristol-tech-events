@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { launchBrowser } from '@/src/lib/browser'
 import { BaseAdapter } from './base'
 import type { RawEvent } from '@/src/types'
 
@@ -110,7 +110,7 @@ export class EventbriteScraperAdapter extends BaseAdapter {
   }
 
   async fetchEvents(): Promise<RawEvent[]> {
-    const browser = await chromium.launch({ headless: true })
+    const browser = await launchBrowser()
     const allRawEvents: RawEvent[] = []
 
     try {
