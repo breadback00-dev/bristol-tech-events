@@ -2,11 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { supabase } from '@/src/lib/supabase'
+import { requireAdminAction } from '@/src/lib/admin-auth'
 
 export async function approveReviewItem(
   reviewId: string,
   canonicalEventId: string | null
 ): Promise<void> {
+  await requireAdminAction()
+
   const now = new Date().toISOString()
 
   await supabase
@@ -30,6 +33,8 @@ export async function rejectReviewItem(
   reviewId: string,
   canonicalEventId: string | null
 ): Promise<void> {
+  await requireAdminAction()
+
   const now = new Date().toISOString()
 
   await supabase
@@ -38,10 +43,11 @@ export async function rejectReviewItem(
     .eq('id', reviewId)
 
   if (canonicalEventId) {
-    // Mark the event as rejected so it won't show on the public feed
+    // Mark the event as cancelled so it won't show on the public feed.
+    // canonical_events.status does not support "rejected".
     await supabase
       .from('canonical_events')
-      .update({ status: 'rejected' })
+      .update({ status: 'cancelled' })
       .eq('id', canonicalEventId)
   }
 

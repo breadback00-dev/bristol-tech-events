@@ -1,15 +1,15 @@
 import { inngest } from '../client'
 import { supabase } from '@/src/lib/supabase'
 import { generateWeeklyDigest } from '@/src/services/delivery/newsletter-generator'
-import { sendWeeklyDigest } from '@/src/services/delivery/resend-client'
+import { sendWeeklyDigest, type DigestRecipient } from '@/src/services/delivery/resend-client'
 
 /**
  * Fetch all confirmed, active subscribers.
  */
-async function getConfirmedSubscribers(): Promise<string[]> {
+async function getConfirmedSubscribers(): Promise<DigestRecipient[]> {
   const { data, error } = await supabase
     .from('newsletter_subscribers')
-    .select('email')
+    .select('email, unsubscribe_token')
     .eq('confirmed', true)
     .is('unsubscribed_at', null)
 
@@ -18,7 +18,12 @@ async function getConfirmedSubscribers(): Promise<string[]> {
     return []
   }
 
-  return (data ?? []).map((r) => r.email as string)
+  return (data ?? [])
+    .filter((r) => r.email && r.unsubscribe_token)
+    .map((r) => ({
+      email: r.email as string,
+      unsubscribeToken: r.unsubscribe_token as string,
+    }))
 }
 
 /**

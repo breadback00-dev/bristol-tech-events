@@ -38,25 +38,29 @@ describe('decideBristolLocation', () => {
     })
   })
 
-  describe('excluded cities', () => {
-    it('discards Cardiff', () => {
+  describe('near Bristol cities', () => {
+    it('keeps Cardiff as near_bristol', () => {
       const r = decideBristolLocation({ venue_city: 'Cardiff' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('cardiff')
     })
 
-    it('discards Bath', () => {
+    it('keeps Bath as near_bristol', () => {
       const r = decideBristolLocation({ venue_city: 'Bath' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('bath')
     })
 
-    it('discards Cheltenham', () => {
+    it('keeps Cheltenham as near_bristol', () => {
       const r = decideBristolLocation({ venue_city: 'Cheltenham' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('cheltenham')
     })
 
-    it('discards Swindon', () => {
+    it('keeps Swindon as near_bristol', () => {
       const r = decideBristolLocation({ venue_city: 'Swindon' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('swindon')
     })
 
     it('discards Online events', () => {
@@ -65,25 +69,29 @@ describe('decideBristolLocation', () => {
     })
   })
 
-  describe('excluded postcodes', () => {
-    it('discards CF postcode (Cardiff)', () => {
+  describe('near Bristol postcodes', () => {
+    it('keeps CF postcode (Cardiff)', () => {
       const r = decideBristolLocation({ venue_postcode: 'CF10 3AQ' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('cardiff')
     })
 
-    it('discards BA postcode (Bath)', () => {
+    it('keeps BA postcode (Bath)', () => {
       const r = decideBristolLocation({ venue_postcode: 'BA1 1LZ' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('bath')
     })
 
-    it('discards GL postcode (Gloucester)', () => {
+    it('keeps GL postcode (Cheltenham area)', () => {
       const r = decideBristolLocation({ venue_postcode: 'GL50 1PB' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('cheltenham')
     })
 
-    it('discards SN postcode (Swindon)', () => {
+    it('keeps SN postcode (Swindon)', () => {
       const r = decideBristolLocation({ venue_postcode: 'SN1 5DG' })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('swindon')
     })
   })
 
@@ -112,6 +120,17 @@ describe('decideBristolLocation', () => {
     it('keeps Future Space Bristol', () => {
       const r = decideBristolLocation({ venue_name: 'Future Space Bristol' })
       expect(r.keep).toBe(true)
+    })
+
+    it('does not treat Swansea Tramshed Tech as a Bristol venue', () => {
+      const r = decideBristolLocation({
+        venue_city: 'Swansea',
+        venue_postcode: 'SA1 1NE',
+        venue_name: 'Tramshed Tech',
+        title: 'Free Coworking Day',
+        description: 'Experience coworking at Tramshed Tech Palace Swansea.',
+      })
+      expect(r.keep).toBe(false)
     })
   })
 
@@ -161,13 +180,13 @@ describe('decideBristolLocation', () => {
       expect(r.keep).toBe(false)
     })
 
-    it('excluded postcode takes priority over Bristol text signal', () => {
-      // Postcode is Cardiff but title mentions Bristol
+    it('postcode classifier takes priority over text signal', () => {
       const r = decideBristolLocation({
         venue_postcode: 'CF10 3AQ',
         title: 'Bristol Tech Event in Cardiff',
       })
-      expect(r.keep).toBe(false)
+      expect(r.keep).toBe(true)
+      if (r.keep) expect(r.geo_place).toBe('cardiff')
     })
   })
 })

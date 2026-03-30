@@ -1,8 +1,16 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { getEventByIdPrefix, extractIdPrefixFromSlug, buildEventSlug } from '@/src/lib/events-data'
+import { getEventById, extractEventIdFromSlug, buildEventSlug } from '@/src/lib/events-data'
 import { SiteLayout } from '@/app/components/SiteLayout'
+import {
+  PLACE_LABELS,
+  buildEventCanonicalUrl,
+  buildEventJsonLd,
+  buildEventMetaDescription,
+  formatEventDate,
+  formatEventTime,
+} from '@/src/lib/event-detail'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +25,13 @@ const TAG_LABELS: Record<string, string> = {
   workshop: 'Workshop',
   conference: 'Conference',
   free: 'Free',
+  bristol: 'Bristol',
+  networking: 'Networking',
+  talks: 'Talks',
+  cyber: 'Cyber',
+  blockchain: 'Blockchain',
+  hiring: 'Hiring',
+  awards: 'Awards',
 }
 
 const TAG_COLOURS: Record<string, string> = {
@@ -29,23 +44,14 @@ const TAG_COLOURS: Record<string, string> = {
   workshop: 'bg-teal-100 text-teal-700 border-teal-200',
   conference: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   free: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  bristol: 'bg-red-100 text-red-700 border-red-200',
   meetup: 'bg-gray-100 text-gray-600 border-gray-200',
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  networking: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+  talks: 'bg-violet-100 text-violet-700 border-violet-200',
+  cyber: 'bg-slate-100 text-slate-700 border-slate-200',
+  blockchain: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200',
+  hiring: 'bg-lime-100 text-lime-700 border-lime-200',
+  awards: 'bg-yellow-100 text-yellow-800 border-yellow-200',
 }
 
 interface Props {
@@ -54,42 +60,54 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const idPrefix = extractIdPrefixFromSlug(slug)
-  const event = await getEventByIdPrefix(idPrefix)
+  const eventId = extractEventIdFromSlug(slug)
+  if (!eventId) return { title: 'Event not found — Bristol Tech Events' }
+
+  const event = await getEventById(eventId)
 
   if (!event) {
     return { title: 'Event not found — Bristol Tech Events' }
   }
 
-  const description =
-    event.short_description ??
-    `${event.title} — a Bristol tech event on ${formatDate(event.start_at)}.`
+  const canonicalSlug = buildEventSlug(event.title, event.id)
+  const description = buildEventMetaDescription(event)
 
   return {
     title: `${event.title} — Bristol Tech Events`,
     description,
+    alternates: {
+      canonical: buildEventCanonicalUrl(canonicalSlug),
+    },
     openGraph: {
       title: event.title,
       description,
-      url: `https://bristoltechevents.co.uk/events/${buildEventSlug(event.title, event.id)}`,
-      type: 'article',
+      url: buildEventCanonicalUrl(canonicalSlug),
+      type: 'website',
     },
   }
 }
 
 export default async function EventDetailPage({ params }: Props) {
   const { slug } = await params
-  const idPrefix = extractIdPrefixFromSlug(slug)
-  const event = await getEventByIdPrefix(idPrefix)
+  const eventId = extractEventIdFromSlug(slug)
+  if (!eventId) notFound()
+
+  const event = await getEventById(eventId)
 
   if (!event) notFound()
 
   const displayTags = event.tags.filter((t) => t !== 'meetup')
   const hasEndTime = !!event.end_at
+  const canonicalSlug = buildEventSlug(event.title, event.id)
+  const eventJsonLd = buildEventJsonLd(event, canonicalSlug)
 
   return (
     <SiteLayout>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd) }}
+        />
         {/* Back */}
         <Link
           href="/"
@@ -109,6 +127,11 @@ export default async function EventDetailPage({ params }: Props) {
                 {event.is_free && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-100 text-emerald-700 border-emerald-200">
                     Free
+                  </span>
+                )}
+                {event.geo_scope === 'near_bristol' && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                    Near Bristol · {PLACE_LABELS[event.geo_place]}
                   </span>
                 )}
                 {displayTags.map((tag) => (
@@ -143,11 +166,11 @@ export default async function EventDetailPage({ params }: Props) {
                 </svg>
               </div>
               <div className="text-sm text-gray-700">
-                <span className="font-semibold">{formatDate(event.start_at)}</span>
+                <span className="font-semibold">{formatEventDate(event.start_at)}</span>
                 <span className="text-gray-400 mx-1.5">·</span>
-                <span>{formatTime(event.start_at)}</span>
+                <span>{formatEventTime(event.start_at)}</span>
                 {hasEndTime && (
-                  <span className="text-gray-400"> – {formatTime(event.end_at!)}</span>
+                  <span className="text-gray-400"> – {formatEventTime(event.end_at!)}</span>
                 )}
               </div>
             </div>
@@ -179,6 +202,19 @@ export default async function EventDetailPage({ params }: Props) {
                 </p>
               </div>
             )}
+
+            <div className="border-t border-gray-100 pt-6 mb-6 grid gap-3 sm:grid-cols-2 text-sm">
+              <div>
+                <p className="text-gray-400 uppercase tracking-wide text-[11px] font-semibold mb-1">Place</p>
+                <p className="text-gray-700 font-medium">
+                  {event.geo_scope === 'near_bristol' ? `Near Bristol · ${PLACE_LABELS[event.geo_place]}` : 'Bristol'}
+                </p>
+              </div>
+              <div>
+                <p className="text-gray-400 uppercase tracking-wide text-[11px] font-semibold mb-1">Internal page</p>
+                <p className="text-gray-700 font-medium break-all">{buildEventCanonicalUrl(canonicalSlug)}</p>
+              </div>
+            </div>
 
             {/* Organizer */}
             {event.organizer_name && (

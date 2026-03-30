@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase'
 import { decideBristolLocation } from './location-filter'
 import { normalizeDates, isUpcoming } from './date-normalizer'
-import { inferTags } from './tag-inferrer'
+import { inferIsFree, inferTags, normaliseSourceTags } from './tag-inferrer'
 import { runDeduplicationPipeline } from '../deduplication/pipeline'
 
 export interface NormalizationResult {
@@ -18,6 +18,48 @@ interface RawEventRecord {
   source_id: string
   source_url: string
   parsed_snapshot_json: Record<string, unknown>
+}
+
+function candidateUrls(raw: RawEventRecord): string[] {
+  const snapshotUrls = [
+    raw.source_url,
+    raw.parsed_snapshot_json['ticket_url'],
+    raw.parsed_snapshot_json['source_url'],
+  ]
+
+  return Array.from(
+    new Set(
+      snapshotUrls
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+        .map((value) => value.trim())
+    )
+  )
+}
+
+async function hasExistingLink(urls: string[]): Promise<boolean> {
+  if (urls.length === 0) return false
+
+  const { data } = await supabase
+    .from('event_links')
+    .select('id')
+    .in('url', urls)
+    .limit(1)
+
+  return !!data && data.length > 0
+}
+
+async function hasExactCanonicalMatch(title: string | null | undefined, startAt: string): Promise<boolean> {
+  if (!title?.trim()) return false
+
+  const { data } = await supabase
+    .from('canonical_events')
+    .select('id')
+    .eq('status', 'published')
+    .eq('title', title.trim())
+    .eq('start_at', startAt)
+    .limit(1)
+
+  return !!data && data.length > 0
 }
 
 /**
@@ -55,14 +97,14 @@ async function getUnprocessedRawEvents(limit = 200): Promise<RawEventRecord[]> {
   return (data ?? []) as RawEventRecord[]
 }
 
-function computeQualityScore(snapshot: Record<string, unknown>, isBristol: boolean): number {
+function computeQualityScore(snapshot: Record<string, unknown>, isHighConfidenceLocation: boolean): number {
   let score = 0
   if (snapshot['title']) score += 0.25
   if (snapshot['start_at']) score += 0.25
   if (snapshot['venue_name']) score += 0.2
   if (snapshot['description']) score += 0.15
   if (snapshot['venue_postcode']) score += 0.1
-  if (isBristol) score += 0.05
+  if (isHighConfidenceLocation) score += 0.05
   return Math.min(score, 1.0)
 }
 
@@ -116,24 +158,40 @@ export async function runNormalization(): Promise<NormalizationResult> {
       continue
     }
 
-    // 4. Deduplicate by source_url — skip if canonical already exists with this ticket URL
-    const { data: existing } = await supabase
-      .from('event_links')
-      .select('id')
-      .eq('url', raw.source_url)
-      .eq('link_type', 'ticket')
-      .limit(1)
+    // 4. Deduplicate by canonical URLs or exact title/start match
+    const urls = candidateUrls(raw)
+    const duplicateByLink = await hasExistingLink(urls)
+    const duplicateByExactMatch = await hasExactCanonicalMatch(
+      snap['title'] as string | null | undefined,
+      dates.start_at
+    )
 
-    if (existing && existing.length > 0) {
+    if (duplicateByLink || duplicateByExactMatch) {
       result.skippedDuplicate++
       continue
     }
 
+    const primaryTicketUrl =
+      (snap['ticket_url'] as string | null | undefined)?.trim()
+      || (snap['source_url'] as string | null | undefined)?.trim()
+      || raw.source_url
+
     // 5. Infer tags
-    const tags = inferTags(
+    const tags = new Set([
+      ...normaliseSourceTags(snap['tags']),
+      ...inferTags(
       snap['title'] as string ?? '',
       snap['description'] as string ?? ''
-    )
+      ),
+    ])
+
+    if (inferIsFree(snap) === true) {
+      tags.add('free')
+    }
+
+    if (locationDecision.geo_place === 'bristol') {
+      tags.add('bristol')
+    }
 
     // 6. Compute quality score
     const qualityScore = computeQualityScore(snap, locationDecision.confidence === 'high')
@@ -150,12 +208,14 @@ export async function runNormalization(): Promise<NormalizationResult> {
         start_at: dates.start_at,
         end_at: dates.end_at,
         timezone: dates.timezone,
-        primary_ticket_url: raw.source_url,
+        primary_ticket_url: primaryTicketUrl,
         source_confidence: locationDecision.confidence === 'high' ? 0.85 : 0.65,
         canonical_confidence: 0.7,
         status: 'published',
         quality_score: qualityScore,
         is_sponsored: false,
+        geo_scope: locationDecision.geo_scope,
+        geo_place: locationDecision.geo_place,
       })
       .select('id')
       .single()
@@ -169,18 +229,30 @@ export async function runNormalization(): Promise<NormalizationResult> {
     const canonicalId = (canonical as { id: string }).id
 
     // 8. Create event link (source attribution + marks raw event as processed)
-    await supabase.from('event_links').insert({
-      canonical_event_id: canonicalId,
-      raw_event_id: raw.id,
-      link_type: 'ticket',
-      url: raw.source_url,
-      is_primary: true,
-    })
+    await supabase.from('event_links').insert([
+      {
+        canonical_event_id: canonicalId,
+        raw_event_id: raw.id,
+        link_type: 'ticket',
+        url: primaryTicketUrl,
+        is_primary: true,
+      },
+      ...(primaryTicketUrl !== raw.source_url
+        ? [{
+            canonical_event_id: canonicalId,
+            raw_event_id: raw.id,
+            link_type: 'source' as const,
+            url: raw.source_url,
+            is_primary: false,
+          }]
+        : []),
+    ])
 
     // 9. Insert tags
-    if (tags.length > 0) {
+    const tagRows = Array.from(tags)
+    if (tagRows.length > 0) {
       await supabase.from('event_tags').insert(
-        tags.map((tag) => ({ canonical_event_id: canonicalId, tag }))
+        tagRows.map((tag) => ({ canonical_event_id: canonicalId, tag }))
       )
     }
 

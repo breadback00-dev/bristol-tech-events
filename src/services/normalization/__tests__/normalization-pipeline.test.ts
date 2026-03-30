@@ -146,10 +146,44 @@ describe('runNormalization', () => {
       error: null,
     })
 
+    const exactMatchChain = makeSupabaseChain()
+    exactMatchChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
+
     vi.mocked(supabase.from)
       .mockReturnValueOnce(linkedChain as never)
       .mockReturnValueOnce(rawChain as never)
       .mockReturnValueOnce(dupeCheckChain as never)
+      .mockReturnValueOnce(exactMatchChain as never)
+
+    const result = await runNormalization()
+    expect(result.skippedDuplicate).toBe(1)
+    expect(result.created).toBe(0)
+  })
+
+  it('skips events when an exact title and start_at canonical already exists', async () => {
+    const { supabase } = await import('@/src/lib/supabase')
+    const { runNormalization } = await import('../index')
+
+    const linkedChain = makeSupabaseChain()
+    linkedChain.not = vi.fn().mockResolvedValue({ data: [], error: null })
+
+    const rawChain = makeSupabaseChain()
+    rawChain.limit = vi.fn().mockResolvedValue({
+      data: [makeRawEvent({ venue_city: 'Bristol', ticket_url: 'https://tickets.example.com/123' })],
+      error: null,
+    })
+
+    const linkCheckChain = makeSupabaseChain()
+    linkCheckChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
+
+    const exactMatchChain = makeSupabaseChain()
+    exactMatchChain.limit = vi.fn().mockResolvedValue({ data: [{ id: 'existing-canonical' }], error: null })
+
+    vi.mocked(supabase.from)
+      .mockReturnValueOnce(linkedChain as never)
+      .mockReturnValueOnce(rawChain as never)
+      .mockReturnValueOnce(linkCheckChain as never)
+      .mockReturnValueOnce(exactMatchChain as never)
 
     const result = await runNormalization()
     expect(result.skippedDuplicate).toBe(1)
@@ -173,6 +207,9 @@ describe('runNormalization', () => {
     const dupeCheckChain = makeSupabaseChain()
     dupeCheckChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
 
+    const exactMatchChain = makeSupabaseChain()
+    exactMatchChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
+
     // canonical_events insert
     const canonicalChain = makeSupabaseChain()
     canonicalChain.single = vi.fn().mockResolvedValue({
@@ -192,6 +229,7 @@ describe('runNormalization', () => {
       .mockReturnValueOnce(linkedChain as never)  // getUnprocessedRawEvents – linkedIds
       .mockReturnValueOnce(rawChain as never)     // getUnprocessedRawEvents – raw events
       .mockReturnValueOnce(dupeCheckChain as never) // dupe check
+      .mockReturnValueOnce(exactMatchChain as never) // exact canonical match
       .mockReturnValueOnce(canonicalChain as never) // canonical insert
       .mockReturnValueOnce(linksChain as never)   // event_links insert
       .mockReturnValueOnce(tagsChain as never)    // event_tags insert
@@ -217,6 +255,9 @@ describe('runNormalization', () => {
     const dupeCheckChain = makeSupabaseChain()
     dupeCheckChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
 
+    const exactMatchChain = makeSupabaseChain()
+    exactMatchChain.limit = vi.fn().mockResolvedValue({ data: [], error: null })
+
     const canonicalChain = makeSupabaseChain()
     canonicalChain.single = vi.fn().mockResolvedValue({
       data: null,
@@ -227,6 +268,7 @@ describe('runNormalization', () => {
       .mockReturnValueOnce(linkedChain as never)
       .mockReturnValueOnce(rawChain as never)
       .mockReturnValueOnce(dupeCheckChain as never)
+      .mockReturnValueOnce(exactMatchChain as never)
       .mockReturnValueOnce(canonicalChain as never)
 
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

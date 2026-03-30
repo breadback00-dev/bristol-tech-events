@@ -28,7 +28,7 @@ export default async function FounderEventsPage() {
             <h1 className="text-2xl font-extrabold text-gray-900">Bristol Founder Events</h1>
           </div>
           <p className="text-sm text-gray-500 pl-3">
-            Startup networking, pitch nights, and entrepreneur meetups in Bristol
+            Startup networking, founder breakfasts, investor events, accelerators, and entrepreneur meetups in Bristol
           </p>
           {events.length > 0 && (
             <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mt-3 pl-3">

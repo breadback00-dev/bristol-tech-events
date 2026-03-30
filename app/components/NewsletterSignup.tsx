@@ -3,11 +3,68 @@
 import { useState } from 'react'
 
 type State = 'idle' | 'loading' | 'success' | 'error' | 'already-subscribed'
+type NoticeTone = 'success' | 'info' | 'warning' | 'error'
 
-export function NewsletterSignup() {
+interface NewsletterNotice {
+  tone: NoticeTone
+  message: string
+}
+
+interface Props {
+  notice: string | undefined
+}
+
+const NOTICE_MAP: Record<string, NewsletterNotice> = {
+  confirmed: {
+    tone: 'success',
+    message: 'Subscription confirmed. Your Monday digest is now active.',
+  },
+  unsubscribed: {
+    tone: 'info',
+    message: 'You have been unsubscribed. You can resubscribe anytime below.',
+  },
+  'already-confirmed': {
+    tone: 'info',
+    message: 'That subscription was already confirmed.',
+  },
+  'already-unsubscribed': {
+    tone: 'info',
+    message: 'That email address was already unsubscribed.',
+  },
+  expired: {
+    tone: 'warning',
+    message: 'That confirmation link expired. Enter your email again and we will send a fresh link.',
+  },
+  invalid: {
+    tone: 'error',
+    message: 'That newsletter link was invalid or no longer available.',
+  },
+  error: {
+    tone: 'error',
+    message: 'We could not complete that newsletter action. Please try again.',
+  },
+}
+
+function NoticeBanner({ notice }: { notice: NewsletterNotice }) {
+  const toneStyles: Record<NoticeTone, string> = {
+    success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    info: 'bg-sky-50 border-sky-200 text-sky-800',
+    warning: 'bg-amber-50 border-amber-200 text-amber-900',
+    error: 'bg-red-50 border-red-200 text-red-800',
+  }
+
+  return (
+    <div className={`mb-4 rounded-xl border px-4 py-3 text-sm font-medium ${toneStyles[notice.tone]}`}>
+      {notice.message}
+    </div>
+  )
+}
+
+export function NewsletterSignup({ notice }: Props) {
   const [email, setEmail] = useState('')
   const [state, setState] = useState<State>('idle')
   const [message, setMessage] = useState('')
+  const pageNotice = notice ? NOTICE_MAP[notice] : null
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -51,6 +108,8 @@ export function NewsletterSignup() {
 
   return (
     <div className="rounded-xl bg-gray-900 px-6 py-8">
+      {pageNotice && <NoticeBanner notice={pageNotice} />}
+
       <div className="flex items-start gap-3 mb-4">
         <span className="w-1 h-10 rounded-full bg-red-600 shrink-0 mt-0.5" />
         <div>

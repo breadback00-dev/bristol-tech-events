@@ -243,6 +243,33 @@ describe('inferTags — creative-tech patterns', () => {
   })
 })
 
+describe('inferTags — networking/talks/cyber/hiring/awards patterns', () => {
+  it('matches networking terms', () => {
+    expect(inferTags('Community Tech Mixer', '')).toContain('networking')
+    expect(inferTags('Founder Breakfast', '')).toContain('networking')
+  })
+
+  it('matches talks terms', () => {
+    expect(inferTags('Future of AI Panel', '')).toContain('talks')
+    expect(inferTags('Technical Lecture Series', '')).toContain('talks')
+  })
+
+  it('matches cyber terms', () => {
+    expect(inferTags('Cyber Security Meetup', '')).toContain('cyber')
+    expect(inferTags('Infosec Roundtable', '')).toContain('cyber')
+  })
+
+  it('matches hiring terms', () => {
+    expect(inferTags('Careers in Engineering', '')).toContain('hiring')
+    expect(inferTags('Employer Ticket', '')).toContain('hiring')
+  })
+
+  it('matches awards terms', () => {
+    expect(inferTags('Awards Night 2026', '')).toContain('awards')
+    expect(inferTags('The SPARKies', '')).toContain('awards')
+  })
+})
+
 describe('inferTags — always includes meetup', () => {
   it('always returns meetup tag', () => {
     expect(inferTags('Some Random Event', '')).toContain('meetup')

@@ -45,9 +45,30 @@ export interface CanonicalEvent {
   quality_score: number
   is_sponsored: boolean
   sponsor_expires_at: string | null
+  geo_scope: 'bristol' | 'near_bristol'
+  geo_place: 'bristol' | 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'
   created_at: string
   updated_at: string
 }
+
+export type EventTag =
+  | 'deep-tech'
+  | 'green-tech'
+  | 'creative-tech'
+  | 'fintech'
+  | 'founder'
+  | 'meetup'
+  | 'workshop'
+  | 'conference'
+  | 'ai'
+  | 'free'
+  | 'bristol'
+  | 'networking'
+  | 'talks'
+  | 'cyber'
+  | 'hiring'
+  | 'awards'
+  | 'blockchain'
 
 export interface Venue {
   id: string

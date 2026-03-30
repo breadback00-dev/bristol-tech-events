@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MeetupRssAdapter, BRISTOL_MEETUP_GROUPS } from '../meetup-rss'
+import {
+  BathMeetupRssAdapter,
+  BATH_MEETUP_GROUPS,
+  MeetupRssAdapter,
+  BRISTOL_MEETUP_GROUPS,
+} from '../meetup-rss'
 
 // Real RSS sample from meetup.com — captured from codehub-bristol feed
 const REAL_RSS_FIXTURE = `<?xml version="1.0" encoding="UTF-8"?>
@@ -61,6 +66,24 @@ describe('MeetupRssAdapter', () => {
   describe('group list', () => {
     it('has at least 10 active Bristol groups', () => {
       expect(BRISTOL_MEETUP_GROUPS.length).toBeGreaterThanOrEqual(10)
+    })
+
+    it('includes hidden-signal Bristol community groups', () => {
+      const slugs = BRISTOL_MEETUP_GROUPS.map((group) => group.slug)
+      expect(slugs).toContain('techie-brekkie')
+      expect(slugs).toContain('the-bristol-tech-symposium')
+      expect(slugs).toContain('es/tech-ethics-bristol')
+      expect(slugs).toContain('bristol-technology-group')
+    })
+
+    it('includes blockchain, green-tech, and workshop source-expansion groups', () => {
+      const slugs = BRISTOL_MEETUP_GROUPS.map((group) => group.slug)
+      expect(slugs).toContain('greentech-south-west')
+      expect(slugs).toContain('codehub-bristol')
+      expect(slugs).toContain('software-crafters-bristol')
+      expect(slugs).toContain('ibm-code-bristol')
+      expect(slugs).toContain('offchain-bristol')
+      expect(slugs).toContain('bristol-crypto-web3-meetup-group')
     })
 
     it('all groups have a non-empty slug', () => {
@@ -285,5 +308,24 @@ describe('MeetupRssAdapter', () => {
         expect(isNaN(new Date(event.fetched_at).getTime())).toBe(false)
       }
     })
+  })
+})
+
+describe('BathMeetupRssAdapter', () => {
+  it('targets the Bath Meetup group set', () => {
+    expect(BATH_MEETUP_GROUPS.map((group) => group.slug)).toContain('bathspark')
+  })
+
+  it('stamps parsed snapshot with Bath venue_city', async () => {
+    const adapter = new BathMeetupRssAdapter('bath-source-id', { delayMs: 0 })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve(REAL_RSS_FIXTURE),
+    }))
+
+    const events = await adapter.fetchEvents()
+    expect(events[0]?.parsed_snapshot_json?.['venue_city']).toBe('Bath')
+    expect(events[0]?.raw_payload_json['group_slug']).toBe('bathspark')
   })
 })

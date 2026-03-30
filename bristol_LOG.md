@@ -4,6 +4,34 @@ _Append-only. One entry per session. Newest at top._
 
 ---
 
+## 2026-03-29 to 2026-03-30 — post-M4 hardening + source/category expansion
+
+**Sessions:** 2 sessions
+
+**Delivered:**
+- Admin auth foundations added for `/admin` plus login form/server actions
+- Homepage/feed expanded with Bristol vs Near Bristol controls, geo filtering, calendar/list toggle, and richer event cards
+- New category landing pages added for `/cyber-events`, `/green-tech-events`, `/creative-tech-events`, `/networking-events`, `/talks-events`, and `/blockchain-events`
+- Event detail data/metadata utilities added and slug handling tightened
+- Newsletter flow improved: subscription handling, confirmation path updates, delivery client/test coverage
+- Source foundation expanded with registry + docs for Bristol and Near Bristol discovery
+- New live source adapters added: Future Leap, UWE Future Space, Watershed, South West Founders, Tramshed Tech, CyNam, Hub8, Cyber Innovation Hub
+- Layered Eventbrite discovery added for AI, founder, cyber, networking, talks, workshop, green-tech, creative-tech, and blockchain
+- Geo model expanded to named nearby places including Newport
+- Event tag support expanded with new migrations and `backfill:tags` script
+- Docs added for implementation brief, operations runbook, and source/geo notes
+
+**Verification snapshot:**
+- Full Vitest run currently reports `594/598` passing tests
+- Known failing tests at time of update:
+  - `app/admin/add-event/__tests__/actions.test.ts`
+  - `src/lib/__tests__/ranking-final.test.ts`
+  - `src/services/normalization/__tests__/tag-inferrer-extended.test.ts` (2 assertions)
+
+**Next session should start with:** Fix the 4 failing tests, then decide whether to ship the expanded source/category work as one commit or split it into smaller commits.
+
+---
+
 ## 2026-03-28 — M3 (complete) + M4 (complete)
 
 **Sessions:** 2 sessions (M3 completed prior, M4 this session)

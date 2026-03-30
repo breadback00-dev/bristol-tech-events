@@ -14,7 +14,8 @@
     "db:migrate": "supabase db push",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
-    "ingest": "tsx src/scripts/ingest.ts"
+    "ingest": "tsx src/scripts/ingest.ts",
+    "backfill:tags": "tsx src/scripts/backfill-tags.ts"
   },
   "dependencies": {
     "@sparticuz/chromium": "^143.0.4",

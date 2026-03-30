@@ -1,19 +1,32 @@
 import { Suspense } from 'react'
-import { getUpcomingEvents, getEventsByTag } from '@/src/lib/events-data'
+import { getUpcomingEvents, getEventsByTag, getEventsForCalendarMonth, type FeedScope } from '@/src/lib/events-data'
 import { SiteLayout } from './components/SiteLayout'
 import { EventList } from './components/EventList'
 import { TagFilter } from './components/TagFilter'
+import { GeoFilter } from './components/GeoFilter'
+import { ViewToggle } from './components/ViewToggle'
+import { CalendarView } from './components/CalendarView'
 import { NewsletterSignup } from './components/NewsletterSignup'
 
 export const dynamic = 'force-dynamic'
 
 interface HomePageProps {
-  searchParams: Promise<{ tag?: string }>
+  searchParams: Promise<{ tag?: string; scope?: string; view?: string; month?: string; newsletter?: string }>
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const { tag } = await searchParams
-  const events = tag ? await getEventsByTag(tag, 50) : await getUpcomingEvents(50)
+  const { tag, scope, view, month, newsletter } = await searchParams
+
+  const feedScope: FeedScope =
+    scope === 'all' || scope === 'near_bristol' ? scope : 'bristol'
+
+  const activeView = view === 'calendar' ? 'calendar' : 'list'
+
+  const events = activeView === 'calendar'
+    ? await getEventsForCalendarMonth(month, tag, feedScope)
+    : tag
+      ? await getEventsByTag(tag, 50, feedScope)
+      : await getUpcomingEvents(50, feedScope)
 
   return (
     <SiteLayout>
@@ -35,7 +48,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               { href: '/this-week', label: '📅 This week' },
               { href: '/free-events', label: '🎟 Free events' },
               { href: '/ai-events', label: '🤖 AI' },
-              { href: '/founder-events', label: '🚀 Founders' },
             ].map(({ href, label }) => (
               <a
                 key={href}
@@ -53,6 +65,12 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       <section className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         {/* Tag filter */}
         <Suspense>
+          <GeoFilter />
+        </Suspense>
+        <Suspense>
+          <ViewToggle />
+        </Suspense>
+        <Suspense>
           <TagFilter />
         </Suspense>
 
@@ -60,19 +78,30 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-4">
             {events.length} upcoming event{events.length !== 1 ? 's' : ''}
             {tag ? ` tagged "${tag}"` : ''}
+            {feedScope === 'all' ? ' in Bristol + Near Bristol' : ''}
+            {feedScope === 'near_bristol' ? ' in Near Bristol' : ''}
           </p>
         )}
 
-        <EventList
-          events={events}
-          emptyMessage={tag ? `No upcoming ${tag} events` : 'No upcoming events'}
-          emptyLink={{ href: '/', label: 'Clear filter' }}
-        />
+        {activeView === 'calendar' ? (
+          <CalendarView
+            events={events}
+            tag={tag}
+            scope={feedScope}
+            monthParam={month}
+          />
+        ) : (
+          <EventList
+            events={events}
+            emptyMessage={tag ? `No upcoming ${tag} events` : 'No upcoming events'}
+            emptyLink={{ href: '/', label: 'Clear filter' }}
+          />
+        )}
       </section>
 
       {/* Newsletter */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 pb-12">
-        <NewsletterSignup />
+        <NewsletterSignup notice={newsletter} />
       </section>
     </SiteLayout>
   )

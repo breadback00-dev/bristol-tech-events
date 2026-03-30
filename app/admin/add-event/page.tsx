@@ -1,7 +1,10 @@
 import Link from 'next/link'
 import { AddEventForm } from './AddEventForm'
+import { requireAdminPage } from '@/src/lib/admin-auth'
 
-export default function AddEventPage() {
+export default async function AddEventPage() {
+  await requireAdminPage()
+
   return (
     <div className="min-h-screen bg-gray-950 font-sans">
       {/* Header */}

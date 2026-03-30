@@ -242,6 +242,98 @@ describe('EventbriteScraperAdapter', () => {
       const events = await adapter.fetchEvents()
       expect(events[0]?.parsed_snapshot_json?.['tags']).toContain('meetup')
     })
+
+    it('filters out clearly non-tech Eventbrite rows even when they are in Bristol', async () => {
+      const { chromium } = await import('playwright')
+      const { browserMock, pageMock } = makeBrowserMock({})
+      vi.mocked(chromium.launch).mockResolvedValue(browserMock as never)
+      pageMock.evaluate.mockResolvedValue({
+        search_data: {
+          events: {
+            pagination: { page_count: 1, object_count: 1 },
+            results: [
+              {
+                eid: '1979168065963',
+                name: 'Drops: Conscious Dance (Bristol) with Raquel (DJ Amada)',
+                url: 'https://www.eventbrite.co.uk/e/drops-conscious-dance-bristol-with-raquel-dj-amada-tickets-1979168065963',
+                summary: 'A new monthly conscious dance event launched in January 2026!',
+                start_date: '2026-04-25',
+                start_time: '19:30:00',
+                end_date: '2026-04-25',
+                end_time: '21:30:00',
+                timezone: 'Europe/London',
+                is_online_event: false,
+                is_free: false,
+                primary_venue: {
+                  name: '58th Bristol Scout Group,',
+                  address: {
+                    address_1: 'Gadshill Road',
+                    city: 'Eastville',
+                    postal_code: 'BS5 6LJ',
+                    region: 'England',
+                  },
+                },
+                tags: [
+                  { display_name: 'Health & Wellness', prefix: 'EventbriteCategory', tag: 'EventbriteCategory/107' },
+                  { display_name: 'Party or Social Gathering', prefix: 'EventbriteFormat', tag: 'EventbriteFormat/11' },
+                  { display_name: 'Consciousdance', prefix: 'OrganizerTag', tag: 'OrganizerTag/Consciousdance' },
+                ],
+              },
+            ],
+          },
+        },
+      })
+
+      const events = await adapter.fetchEvents()
+      expect(events).toHaveLength(0)
+    })
+
+    it('filters out music club-night rows that mention tech house', async () => {
+      const { chromium } = await import('playwright')
+      const { browserMock, pageMock } = makeBrowserMock({})
+      vi.mocked(chromium.launch).mockResolvedValue(browserMock as never)
+      pageMock.evaluate.mockResolvedValue({
+        search_data: {
+          events: {
+            pagination: { page_count: 1, object_count: 1 },
+            results: [
+              {
+                eid: '1982443766672',
+                name: 'Frequency',
+                url: 'https://www.eventbrite.com/e/frequency-tickets-1982443766672',
+                summary:
+                  'Come join us, Embraced Events & Riding High providing a night of Progressive, Latin, Funky & Tech House',
+                start_date: '2026-05-02',
+                start_time: '19:00:00',
+                end_date: '2026-05-03',
+                end_time: '01:00:00',
+                timezone: 'Europe/London',
+                is_online_event: false,
+                is_free: false,
+                primary_venue: {
+                  name: 'Zed Alley',
+                  address: {
+                    address_1: 'Zed Alley',
+                    city: 'Bristol',
+                    postal_code: 'BS1',
+                    region: 'England',
+                  },
+                },
+                tags: [
+                  { display_name: 'Music', prefix: 'EventbriteCategory', tag: 'EventbriteCategory/103' },
+                  { display_name: 'Party or Social Gathering', prefix: 'EventbriteFormat', tag: 'EventbriteFormat/11' },
+                  { display_name: 'Techhouse', prefix: 'OrganizerTag', tag: 'OrganizerTag/Techhouse' },
+                  { display_name: 'electronic_dance_music', prefix: 'OrganizerTag', tag: 'OrganizerTag/electronic_dance_music' },
+                ],
+              },
+            ],
+          },
+        },
+      })
+
+      const events = await adapter.fetchEvents()
+      expect(events).toHaveLength(0)
+    })
   })
 
   describe('external ID extraction', () => {
@@ -324,7 +416,7 @@ describe('EventbriteScraperAdapter', () => {
             pagination: { page_count: 1, object_count: 3 },
             results: [
               { eid: '111', url: 'https://www.eventbrite.co.uk/e/test-111' }, // no name
-              { eid: '222', name: 'Valid Event', url: 'https://www.eventbrite.co.uk/e/valid-222' },
+              { eid: '222', name: 'Valid Tech Event', summary: 'A Bristol tech meetup for engineers', url: 'https://www.eventbrite.co.uk/e/valid-222' },
               { eid: '333', name: 'No URL Event' }, // no url
             ],
           },

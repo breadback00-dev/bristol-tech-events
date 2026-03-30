@@ -49,20 +49,102 @@ interface EventbriteRawResult {
   is_free?: boolean
 }
 
-function buildSourceUrl(page: number): string {
-  return page === 1 ? EVENTBRITE_BASE_URL : `${EVENTBRITE_BASE_URL}?page=${page}`
+function isTechRelevantEventbriteResult(result: EventbriteRawResult): boolean {
+  const text = [
+    result.name,
+    result.summary,
+    ...(result.tags ?? []).flatMap((tag) => [tag.display_name, tag.tag]),
+  ]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .join(' ')
+    .toLowerCase()
+
+  const positiveSignals = [
+    /\btech\b/,
+    /\bai\b/,
+    /artificial intelligence/,
+    /machine learning/,
+    /\bcyber\b/,
+    /security/,
+    /\bdata\b/,
+    /\bdigital\b/,
+    /software/,
+    /\bdeveloper\b/,
+    /\bengineering\b/,
+    /\bengineers\b/,
+    /\bproduct\b/,
+    /\bstartup\b/,
+    /\bfounder\b/,
+    /\binnovation\b/,
+    /\bworkshop\b/,
+    /\bconference\b/,
+    /\bsummit\b/,
+    /\bhack/,
+    /\bcomput/i,
+    /\bfintech\b/,
+    /\bgreen[- ]?tech\b/,
+    /\bcreative tech\b/,
+    /\bblockchain\b/,
+    /\bweb3\b/,
+    /\bethereum\b/,
+    /\bsolidity\b/,
+    /\bsmart contracts?\b/,
+    /\bux\b/,
+    /\bui\b/,
+    /\bimmersive\b/,
+    /\brobotics\b/,
+    /\bdeep tech\b/,
+  ]
+
+  const negativeSignals = [
+    /\bmusic\b/,
+    /electronic.?dance.?music/,
+    /health.?wellness/,
+    /conscious.?dance/,
+    /\bdance\b/,
+    /\bdj\b/,
+    /\bparty\b/,
+    /\bclub\b/,
+    /\bclub night\b/,
+    /social gathering/,
+    /\bmovement\b/,
+    /\bmindful\b/,
+    /\bhouse\b/,
+    /\btech house\b/,
+    /\btechhouse\b/,
+    /progressive.?house/,
+    /vocal.?house/,
+    /latin.?music/,
+    /\byoga\b/,
+    /\bbreathwork\b/,
+    /\bsound bath\b/,
+    /\bmeditation\b/,
+  ]
+
+  if (negativeSignals.some((pattern) => pattern.test(text))) {
+    return false
+  }
+
+  return positiveSignals.some((pattern) => pattern.test(text))
 }
 
-function extractExternalId(result: EventbriteRawResult): string | null {
-  if (result.eid) return `eventbrite:${result.eid}`
+function buildSourceUrl(baseUrl: string, page: number): string {
+  return page === 1 ? baseUrl : `${baseUrl}?page=${page}`
+}
+
+function extractExternalId(result: EventbriteRawResult, prefix: string): string | null {
+  if (result.eid) return `${prefix}:${result.eid}`
   if (result.url) {
     const match = result.url.match(/tickets-(\d+)/)
-    if (match?.[1]) return `eventbrite:${match[1]}`
+    if (match?.[1]) return `${prefix}:${match[1]}`
   }
   return null
 }
 
-function buildParsedSnapshot(result: EventbriteRawResult): Record<string, unknown> {
+function buildParsedSnapshot(
+  result: EventbriteRawResult,
+  defaultTags: string[]
+): Record<string, unknown> {
   const venue = result.primary_venue
   const address = venue?.address
 
@@ -94,19 +176,35 @@ function buildParsedSnapshot(result: EventbriteRawResult): Record<string, unknow
     venue_postcode: address?.postal_code ?? null,
     is_free: result.is_free ?? null,
     image_url: result.image?.url ?? null,
-    tags: ['meetup'],
+    tags: defaultTags,
   }
 }
 
 export class EventbriteScraperAdapter extends BaseAdapter {
   readonly sourceId: string
-  readonly sourceName = 'Eventbrite (scraper)'
+  readonly sourceName: string
   private readonly maxPages: number
+  private readonly baseUrl: string
+  private readonly externalIdPrefix: string
+  private readonly defaultTags: string[]
 
-  constructor(sourceId: string, options: { maxPages?: number } = {}) {
+  constructor(
+    sourceId: string,
+    options: {
+      maxPages?: number
+      baseUrl?: string
+      sourceName?: string
+      externalIdPrefix?: string
+      defaultTags?: string[]
+    } = {}
+  ) {
     super()
     this.sourceId = sourceId
     this.maxPages = options.maxPages ?? DEFAULT_MAX_PAGES
+    this.baseUrl = options.baseUrl ?? EVENTBRITE_BASE_URL
+    this.sourceName = options.sourceName ?? 'Eventbrite (scraper)'
+    this.externalIdPrefix = options.externalIdPrefix ?? 'eventbrite'
+    this.defaultTags = options.defaultTags ?? ['meetup']
   }
 
   async fetchEvents(): Promise<RawEvent[]> {
@@ -121,7 +219,7 @@ export class EventbriteScraperAdapter extends BaseAdapter {
       const page = await context.newPage()
 
       for (let pageNum = 1; pageNum <= this.maxPages; pageNum++) {
-        const url = buildSourceUrl(pageNum)
+        const url = buildSourceUrl(this.baseUrl, pageNum)
 
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 })
@@ -155,9 +253,10 @@ export class EventbriteScraperAdapter extends BaseAdapter {
 
           for (const result of results) {
             if (!result.name || !result.url) continue
+            if (!isTechRelevantEventbriteResult(result)) continue
 
-            const externalId = extractExternalId(result)
-            const parsedSnapshot = buildParsedSnapshot(result)
+            const externalId = extractExternalId(result, this.externalIdPrefix)
+            const parsedSnapshot = buildParsedSnapshot(result, this.defaultTags)
 
             const rawEvent = this.buildRawEvent(
               this.sourceId,

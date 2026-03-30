@@ -11,6 +11,11 @@ const TAGS = [
   { value: 'green-tech', label: 'Green Tech' },
   { value: 'fintech', label: 'FinTech' },
   { value: 'conference', label: 'Conference' },
+  { value: 'bristol', label: 'Bristol' },
+  { value: 'networking', label: 'Networking' },
+  { value: 'talks', label: 'Talks' },
+  { value: 'cyber', label: 'Cyber' },
+  { value: 'blockchain', label: 'Blockchain' },
   { value: 'free', label: 'Free' },
   { value: 'creative-tech', label: 'Creative' },
 ]
@@ -23,6 +28,11 @@ const TAG_COLOURS: Record<string, { active: string; inactive: string }> = {
   'green-tech': { active: 'bg-green-600 text-white border-green-600', inactive: 'bg-white text-green-700 border-green-200 hover:bg-green-50' },
   fintech: { active: 'bg-amber-500 text-white border-amber-500', inactive: 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50' },
   conference: { active: 'bg-indigo-600 text-white border-indigo-600', inactive: 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50' },
+  bristol: { active: 'bg-red-600 text-white border-red-600', inactive: 'bg-white text-red-700 border-red-200 hover:bg-red-50' },
+  networking: { active: 'bg-cyan-600 text-white border-cyan-600', inactive: 'bg-white text-cyan-700 border-cyan-200 hover:bg-cyan-50' },
+  talks: { active: 'bg-violet-600 text-white border-violet-600', inactive: 'bg-white text-violet-700 border-violet-200 hover:bg-violet-50' },
+  cyber: { active: 'bg-slate-700 text-white border-slate-700', inactive: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' },
+  blockchain: { active: 'bg-fuchsia-700 text-white border-fuchsia-700', inactive: 'bg-white text-fuchsia-700 border-fuchsia-200 hover:bg-fuchsia-50' },
   free: { active: 'bg-emerald-600 text-white border-emerald-600', inactive: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
   'creative-tech': { active: 'bg-pink-600 text-white border-pink-600', inactive: 'bg-white text-pink-700 border-pink-200 hover:bg-pink-50' },
 }

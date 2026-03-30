@@ -28,12 +28,16 @@ describe('decideBristolLocation — explicit city field', () => {
     expect(keep({ venue_city: 'London', venue_postcode: null, venue_name: null, title: null, description: null, is_online: null })).toBe(false)
   })
 
-  it('rejects events with city=Cardiff', () => {
-    expect(keep({ venue_city: 'Cardiff', venue_postcode: null, venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps events with city=Cardiff as near_bristol', () => {
+    const r = decideBristolLocation({ venue_city: 'Cardiff', venue_postcode: null, venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('cardiff')
   })
 
-  it('rejects events with city=Bath', () => {
-    expect(keep({ venue_city: 'Bath', venue_postcode: null, venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps events with city=Bath as near_bristol', () => {
+    const r = decideBristolLocation({ venue_city: 'Bath', venue_postcode: null, venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('bath')
   })
 
   it('rejects events with city=Oxford', () => {
@@ -58,20 +62,28 @@ describe('decideBristolLocation — postcode matching', () => {
     expect(keep({ venue_city: null, venue_postcode: 'BS16 1TH', venue_name: null, title: null, description: null, is_online: null })).toBe(true)
   })
 
-  it('rejects CF postcode (Cardiff)', () => {
-    expect(keep({ venue_city: null, venue_postcode: 'CF10 3AT', venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps CF postcode (Cardiff)', () => {
+    const r = decideBristolLocation({ venue_city: null, venue_postcode: 'CF10 3AT', venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('cardiff')
   })
 
-  it('rejects BA postcode (Bath)', () => {
-    expect(keep({ venue_city: null, venue_postcode: 'BA1 1LZ', venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps BA postcode (Bath)', () => {
+    const r = decideBristolLocation({ venue_city: null, venue_postcode: 'BA1 1LZ', venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('bath')
   })
 
-  it('rejects GL postcode (Gloucester)', () => {
-    expect(keep({ venue_city: null, venue_postcode: 'GL1 2AA', venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps GL postcode (Cheltenham area)', () => {
+    const r = decideBristolLocation({ venue_city: null, venue_postcode: 'GL1 2AA', venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('cheltenham')
   })
 
-  it('rejects NP postcode (Newport)', () => {
-    expect(keep({ venue_city: null, venue_postcode: 'NP20 1ST', venue_name: null, title: null, description: null, is_online: null })).toBe(false)
+  it('keeps NP postcode (Newport) as near_bristol', () => {
+    const r = decideBristolLocation({ venue_city: null, venue_postcode: 'NP20 1ST', venue_name: null, title: null, description: null, is_online: null })
+    expect(r.keep).toBe(true)
+    if (r.keep) expect(r.geo_place).toBe('newport')
   })
 
   it('returns high confidence for Bristol postcode', () => {

@@ -14,6 +14,13 @@ const TAG_LABELS: Record<string, string> = {
   workshop: 'Workshop',
   conference: 'Conference',
   free: 'Free',
+  bristol: 'Bristol',
+  networking: 'Networking',
+  talks: 'Talks',
+  cyber: 'Cyber',
+  blockchain: 'Blockchain',
+  hiring: 'Hiring',
+  awards: 'Awards',
 }
 
 const TAG_COLOURS: Record<string, string> = {
@@ -26,7 +33,23 @@ const TAG_COLOURS: Record<string, string> = {
   workshop: 'bg-teal-100 text-teal-700 border-teal-200',
   conference: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   free: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  bristol: 'bg-red-100 text-red-700 border-red-200',
   meetup: 'bg-gray-100 text-gray-600 border-gray-200',
+  networking: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+  talks: 'bg-violet-100 text-violet-700 border-violet-200',
+  cyber: 'bg-slate-100 text-slate-700 border-slate-200',
+  blockchain: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200',
+  hiring: 'bg-lime-100 text-lime-700 border-lime-200',
+  awards: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+}
+
+const PLACE_LABELS: Record<PublicEvent['geo_place'], string> = {
+  bristol: 'Bristol',
+  bath: 'Bath',
+  cheltenham: 'Cheltenham',
+  cardiff: 'Cardiff',
+  swindon: 'Swindon',
+  newport: 'Newport',
 }
 
 function DateChip({ iso }: { iso: string }) {
@@ -105,6 +128,11 @@ export function EventList({ events, emptyMessage = 'No upcoming events', emptyLi
 
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex flex-wrap gap-1.5">
+                {event.geo_scope === 'near_bristol' && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                    Near Bristol · {PLACE_LABELS[event.geo_place]}
+                  </span>
+                )}
                 {event.is_free && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border bg-emerald-100 text-emerald-700 border-emerald-200">
                     Free

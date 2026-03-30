@@ -11,37 +11,43 @@ function getResendClient(): Resend {
   return new Resend(apiKey)
 }
 
+export interface DigestRecipient {
+  email: string
+  unsubscribeToken: string
+}
+
 /**
- * Send the weekly digest to all confirmed subscribers in batches.
- * Resend allows up to 50 recipients per request for batch sends.
+ * Send the weekly digest to confirmed subscribers.
+ * We send one-by-one so each recipient gets a unique unsubscribe link.
  */
 export async function sendWeeklyDigest(
   digest: WeeklyDigest,
-  recipients: string[]
+  recipients: DigestRecipient[]
 ): Promise<{ sent: number; failed: number }> {
   if (recipients.length === 0) return { sent: 0, failed: 0 }
 
   const resend = getResendClient()
-  const BATCH_SIZE = 50
   let sent = 0
   let failed = 0
 
-  for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
-    const batch = recipients.slice(i, i + BATCH_SIZE)
+  for (const recipient of recipients) {
+    const unsubscribeUrl = `${BASE_URL}/api/newsletter/confirm?unsubscribe_token=${encodeURIComponent(recipient.unsubscribeToken)}`
+    const personalizedHtml = digest.html.replaceAll('{{unsubscribe_url}}', unsubscribeUrl)
+
     try {
       await resend.emails.send({
         from: FROM_ADDRESS,
-        to: batch,
+        to: recipient.email,
         subject: digest.subject,
-        html: digest.html,
+        html: personalizedHtml,
       })
-      sent += batch.length
+      sent++
     } catch (err) {
       console.error(
-        `[resend] sendWeeklyDigest batch ${i / BATCH_SIZE + 1} failed:`,
+        `[resend] sendWeeklyDigest failed for ${recipient.email}:`,
         err instanceof Error ? err.message : err
       )
-      failed += batch.length
+      failed++
     }
   }
 

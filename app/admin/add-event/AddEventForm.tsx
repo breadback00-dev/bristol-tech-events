@@ -114,6 +114,21 @@ export function AddEventForm() {
         </div>
       </div>
 
+      {/* Geography */}
+      <div>
+        <label className={labelClass}>
+          Geography scope <span className="text-red-600">*</span>
+        </label>
+        <select name="geo_place" defaultValue="bristol" className={inputClass}>
+          <option value="bristol">Bristol</option>
+          <option value="bath">Near Bristol · Bath</option>
+          <option value="cheltenham">Near Bristol · Cheltenham</option>
+          <option value="cardiff">Near Bristol · Cardiff</option>
+          <option value="swindon">Near Bristol · Swindon</option>
+          <option value="newport">Near Bristol · Newport</option>
+        </select>
+      </div>
+
       {/* Sponsored */}
       <div className="flex items-center gap-2.5">
         <input

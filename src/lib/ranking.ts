@@ -35,18 +35,26 @@ export interface RankableEvent {
   quality_score: number
   source_confidence: number
   is_sponsored: boolean
+  sponsor_expires_at?: string | null
+}
+
+function isSponsorActive(event: RankableEvent, nowMs: number): boolean {
+  if (!event.is_sponsored) return false
+  if (!event.sponsor_expires_at) return true
+  return new Date(event.sponsor_expires_at).getTime() > nowMs
 }
 
 /**
  * Compute a rank score for an event. Higher = shown first.
  */
 export function rankScore(event: RankableEvent): number {
+  const nowMs = Date.now()
   const base =
     proximityScore(event.start_at) * W_PROXIMITY +
     event.quality_score * W_QUALITY +
     event.source_confidence * W_SOURCE
 
-  return event.is_sponsored ? base + SPONSORED_BOOST : base
+  return isSponsorActive(event, nowMs) ? base + SPONSORED_BOOST : base
 }
 
 /**

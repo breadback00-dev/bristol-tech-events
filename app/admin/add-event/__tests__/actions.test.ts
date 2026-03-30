@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 
 // Mock next/navigation before importing the action
 vi.mock('next/navigation', () => ({
@@ -13,6 +13,10 @@ vi.mock('@/src/lib/supabase', () => ({
 
 vi.mock('@/src/services/normalization/tag-inferrer', () => ({
   inferTags: vi.fn(() => ['ai', 'meetup']),
+}))
+
+vi.mock('@/src/lib/admin-auth', () => ({
+  requireAdminAction: vi.fn().mockResolvedValue(undefined),
 }))
 
 function makeChain(insertResult = { data: { id: 'new-event-id' }, error: null }) {
@@ -34,13 +38,24 @@ function makeFormData(fields: Record<string, string | null>) {
   return fd
 }
 
+let addEventAction: typeof import('../actions').addEventAction
+let supabase: typeof import('@/src/lib/supabase').supabase
+let redirect: typeof import('next/navigation').redirect
+let inferTags: typeof import('@/src/services/normalization/tag-inferrer').inferTags
+
 describe('addEventAction', () => {
+  beforeAll(async () => {
+    ;({ addEventAction } = await import('../actions'))
+    ;({ supabase } = await import('@/src/lib/supabase'))
+    ;({ redirect } = await import('next/navigation'))
+    ;({ inferTags } = await import('@/src/services/normalization/tag-inferrer'))
+  })
+
   beforeEach(() => {
-    vi.restoreAllMocks()
+    vi.clearAllMocks()
   })
 
   it('returns error when title is missing', async () => {
-    const { addEventAction } = await import('../actions')
     const fd = makeFormData({
       title: '',
       start_date: '2026-04-15',
@@ -51,7 +66,6 @@ describe('addEventAction', () => {
   })
 
   it('returns error when start date is missing', async () => {
-    const { addEventAction } = await import('../actions')
     const fd = makeFormData({
       title: 'Bristol AI Meetup',
       start_date: '',
@@ -62,7 +76,6 @@ describe('addEventAction', () => {
   })
 
   it('returns error when start time is missing', async () => {
-    const { addEventAction } = await import('../actions')
     const fd = makeFormData({
       title: 'Bristol AI Meetup',
       start_date: '2026-04-15',
@@ -73,10 +86,6 @@ describe('addEventAction', () => {
   })
 
   it('creates event and redirects on success (no venue)', async () => {
-    const { supabase } = await import('@/src/lib/supabase')
-    const { redirect } = await import('next/navigation')
-    const { addEventAction } = await import('../actions')
-
     const eventChain = makeChain({ data: { id: 'new-event-id' }, error: null })
     const tagsChain = makeChain({ data: null, error: null })
 
@@ -98,9 +107,6 @@ describe('addEventAction', () => {
   })
 
   it('creates venue row when venue_name is provided', async () => {
-    const { supabase } = await import('@/src/lib/supabase')
-    const { addEventAction } = await import('../actions')
-
     const venueChain = makeChain({ data: { id: 'venue-id' }, error: null })
     const eventChain = makeChain({ data: { id: 'new-event-id' }, error: null })
     const tagsChain = makeChain({ data: null, error: null })
@@ -128,9 +134,6 @@ describe('addEventAction', () => {
   })
 
   it('returns error when canonical_events insert fails', async () => {
-    const { supabase } = await import('@/src/lib/supabase')
-    const { addEventAction } = await import('../actions')
-
     const eventChain = makeChain({ data: null, error: { message: 'DB constraint violated' } })
     vi.mocked(supabase.from).mockReturnValue(eventChain as never)
 
@@ -145,9 +148,6 @@ describe('addEventAction', () => {
   })
 
   it('returns error when venue insert fails', async () => {
-    const { supabase } = await import('@/src/lib/supabase')
-    const { addEventAction } = await import('../actions')
-
     const venueChain = makeChain({ data: null, error: { message: 'Venue insert failed' } })
     vi.mocked(supabase.from).mockReturnValue(venueChain as never)
 
@@ -163,10 +163,6 @@ describe('addEventAction', () => {
   })
 
   it('skips tag insert when inferTags returns empty array', async () => {
-    const { supabase } = await import('@/src/lib/supabase')
-    const { inferTags } = await import('@/src/services/normalization/tag-inferrer')
-    const { addEventAction } = await import('../actions')
-
     vi.mocked(inferTags).mockReturnValue([])
 
     const eventChain = makeChain({ data: { id: 'new-event-id' }, error: null })

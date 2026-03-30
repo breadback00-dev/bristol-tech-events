@@ -32,7 +32,7 @@ describe('inferTags — free tag via inferIsFree integration', () => {
     expect(inferTags('Scale-up Series', '')).toContain('founder')
   })
 
-  it('infers workshop from "learn" keyword', () => {
-    expect(inferTags('Learn TypeScript in a Day', '')).toContain('workshop')
+  it('does not infer workshop from "learn" keyword alone', () => {
+    expect(inferTags('Learn TypeScript in a Day', '')).not.toContain('workshop')
   })
 })

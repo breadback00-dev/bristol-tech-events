@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getPendingReviewItems, getReviewQueueStats } from '@/src/lib/review-queue-data'
 import { approveReviewItem, rejectReviewItem } from './actions'
+import { requireAdminPage } from '@/src/lib/admin-auth'
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
@@ -14,6 +15,8 @@ function formatDate(iso: string): string {
 }
 
 export default async function ReviewQueuePage() {
+  await requireAdminPage()
+
   const [items, stats] = await Promise.all([
     getPendingReviewItems(50),
     getReviewQueueStats(),

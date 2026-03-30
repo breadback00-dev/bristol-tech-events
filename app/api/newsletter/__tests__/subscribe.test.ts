@@ -203,7 +203,11 @@ describe('GET /api/newsletter/confirm', () => {
 
     const selectChain = makeChain()
     selectChain.maybeSingle.mockResolvedValue({
-      data: { id: 'sub-id', confirmed: false },
+      data: {
+        id: 'sub-id',
+        confirmed: false,
+        confirmation_expires_at: new Date(Date.now() + 60_000).toISOString(),
+      },
       error: null,
     })
 
@@ -225,7 +229,11 @@ describe('GET /api/newsletter/confirm', () => {
 
     const selectChain = makeChain()
     selectChain.maybeSingle.mockResolvedValue({
-      data: { id: 'sub-id', confirmed: false },
+      data: {
+        id: 'sub-id',
+        confirmed: false,
+        confirmation_expires_at: new Date(Date.now() + 60_000).toISOString(),
+      },
       error: null,
     })
 
@@ -241,5 +249,47 @@ describe('GET /api/newsletter/confirm', () => {
     const res = await GET(req)
     expect(res.headers.get('location')).toContain('newsletter=error')
     expect(consoleSpy).toHaveBeenCalled()
+  })
+
+  it('redirects to expired when confirmation token is expired', async () => {
+    const { supabase } = await import('@/src/lib/supabase')
+    const { GET } = await import('../confirm/route')
+
+    const chain = makeChain()
+    chain.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'sub-id',
+        confirmed: false,
+        confirmation_expires_at: new Date(Date.now() - 60_000).toISOString(),
+      },
+      error: null,
+    })
+    vi.mocked(supabase.from).mockReturnValue(chain as never)
+
+    const req = new NextRequest('http://localhost/api/newsletter/confirm?token=expiredtoken')
+    const res = await GET(req)
+    expect(res.headers.get('location')).toContain('newsletter=expired')
+  })
+
+  it('processes unsubscribe token and redirects to unsubscribed', async () => {
+    const { supabase } = await import('@/src/lib/supabase')
+    const { GET } = await import('../confirm/route')
+
+    const selectChain = makeChain()
+    selectChain.maybeSingle.mockResolvedValue({
+      data: { id: 'sub-id', unsubscribed_at: null },
+      error: null,
+    })
+
+    const updateChain = makeChain()
+    updateChain.eq = vi.fn().mockResolvedValue({ error: null })
+
+    vi.mocked(supabase.from)
+      .mockReturnValueOnce(selectChain as never)
+      .mockReturnValueOnce(updateChain as never)
+
+    const req = new NextRequest('http://localhost/api/newsletter/confirm?unsubscribe_token=u123')
+    const res = await GET(req)
+    expect(res.headers.get('location')).toContain('newsletter=unsubscribed')
   })
 })

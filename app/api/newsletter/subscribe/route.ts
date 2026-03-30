@@ -3,6 +3,11 @@ import { supabase } from '@/src/lib/supabase'
 import { sendConfirmationEmail } from '@/src/services/delivery/resend-client'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const CONFIRMATION_TTL_MS = 48 * 60 * 60 * 1000
+
+function confirmationExpiresAtIso(): string {
+  return new Date(Date.now() + CONFIRMATION_TTL_MS).toISOString()
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   let body: unknown
@@ -36,11 +41,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Re-subscribe: reset state and send a fresh confirmation
     const token = crypto.randomUUID()
+    const unsubscribeToken = crypto.randomUUID()
     await supabase
       .from('newsletter_subscribers')
       .update({
         confirmed: false,
         confirmation_token: token,
+        confirmation_expires_at: confirmationExpiresAtIso(),
+        unsubscribe_token: unsubscribeToken,
         unsubscribed_at: null,
         gdpr_consent_at: new Date().toISOString(),
       })
@@ -52,10 +60,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   // New subscriber
   const token = crypto.randomUUID()
+  const unsubscribeToken = crypto.randomUUID()
   const { error: insertError } = await supabase.from('newsletter_subscribers').insert({
     email: normalised,
     confirmed: false,
     confirmation_token: token,
+    confirmation_expires_at: confirmationExpiresAtIso(),
+    unsubscribe_token: unsubscribeToken,
     gdpr_consent_at: new Date().toISOString(),
   })
 

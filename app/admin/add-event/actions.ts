@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation'
 import { supabase } from '@/src/lib/supabase'
 import { inferTags } from '@/src/services/normalization/tag-inferrer'
+import { fromZonedTime } from 'date-fns-tz'
+import { requireAdminAction } from '@/src/lib/admin-auth'
 
 export interface AddEventResult {
   error?: string
@@ -12,6 +14,8 @@ export async function addEventAction(
   _prev: AddEventResult,
   formData: FormData
 ): Promise<AddEventResult> {
+  await requireAdminAction()
+
   const title = (formData.get('title') as string | null)?.trim()
   const description = (formData.get('description') as string | null)?.trim() || null
   const startDate = formData.get('start_date') as string | null
@@ -21,11 +25,18 @@ export async function addEventAction(
   const ticketUrl = (formData.get('ticket_url') as string | null)?.trim() || null
   const venueName = (formData.get('venue_name') as string | null)?.trim() || null
   const venuePostcode = (formData.get('venue_postcode') as string | null)?.trim() || null
+  const geoPlaceInput = (formData.get('geo_place') as string | null)?.trim().toLowerCase() ?? 'bristol'
   const isSponsored = formData.get('is_sponsored') === 'on'
 
   // Validate required fields
   if (!title) return { error: 'Title is required.' }
   if (!startDate || !startTime) return { error: 'Start date and time are required.' }
+  const validGeoPlaces = new Set(['bristol', 'bath', 'cheltenham', 'cardiff', 'swindon', 'newport'])
+  if (!validGeoPlaces.has(geoPlaceInput)) {
+    return { error: 'Invalid geography place selected.' }
+  }
+  const geoPlace = geoPlaceInput as 'bristol' | 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'
+  const geoScope = geoPlace === 'bristol' ? 'bristol' : 'near_bristol'
 
   // Parse start datetime as Europe/London → UTC
   const startIso = localToUtc(startDate, startTime)
@@ -77,6 +88,8 @@ export async function addEventAction(
       status: 'published',
       quality_score: Math.min(qualityScore, 1.0),
       is_sponsored: isSponsored,
+      geo_scope: geoScope,
+      geo_place: geoPlace,
     })
     .select('id')
     .single()
@@ -100,10 +113,8 @@ export async function addEventAction(
 /** Convert a local date + time string (Europe/London) to a UTC ISO string. */
 function localToUtc(date: string, time: string): string | null {
   try {
-    // Combine into an ISO-like string and parse — JS Date treats no-TZ as local
-    // We explicitly append the offset for Europe/London (GMT/BST)
-    const combined = `${date}T${time}:00`
-    const d = new Date(combined)
+    const combined = `${date} ${time}:00`
+    const d = fromZonedTime(combined, 'Europe/London')
     if (isNaN(d.getTime())) return null
     return d.toISOString()
   } catch {

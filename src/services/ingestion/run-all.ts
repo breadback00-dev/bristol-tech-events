@@ -1,103 +1,78 @@
-import { ingestSource, getActiveSourceId, type IngestResult } from './index'
-import { MeetupRssAdapter } from '@/src/adapters/meetup-rss'
-import { EventbriteScraperAdapter } from '@/src/adapters/eventbrite-scraper'
-import { TechSparkScraperAdapter } from '@/src/adapters/techspark-scraper'
-import { EngineShedScraperAdapter } from '@/src/adapters/engine-shed-scraper'
-import { SETsquaredScraperAdapter } from '@/src/adapters/setsquared-scraper'
+import { ingestSource, getActiveSourceId } from './index'
+import { SOURCE_TARGETS } from './source-registry'
 
 /**
- * Runs all active adapters sequentially.
- * Sequential (not parallel) to avoid hammering sources simultaneously.
+ * Runs all active source targets sequentially.
+ * Sequential execution avoids hammering multiple sites simultaneously.
  */
-export async function runAllAdapters(): Promise<IngestResult[]> {
-  const results: IngestResult[] = []
+export async function runAllIngestion() {
+  const results: Array<{
+    sourceId: string
+    sourceName: string
+    status: 'success' | 'partial' | 'failed'
+    eventsFetched: number
+    eventsNew: number
+    eventsSkipped: number
+    errorMessage: string | null
+  }> = []
 
-  // --- Meetup RSS ---
-  const meetupSourceId = await getActiveSourceId('Meetup')
-  if (meetupSourceId) {
-    console.log('[run-all] Starting Meetup RSS ingestion...')
-    const adapter = new MeetupRssAdapter(meetupSourceId)
+  const activeTargets = SOURCE_TARGETS
+    .filter((t) => t.active)
+    .sort((a, b) => a.rank - b.rank)
+
+  for (const target of activeTargets) {
+    if (!target.adapterFactory) {
+      console.warn(`[run-all] ${target.name} has no adapterFactory configured — skipping`)
+      continue
+    }
+
+    const sourceId = await getActiveSourceId(target.sourceNameLookup)
+    if (!sourceId) {
+      console.warn(`[run-all] ${target.name} source not found or inactive — skipping`)
+      continue
+    }
+
+    const adapter = target.adapterFactory(sourceId)
     const result = await ingestSource(adapter)
     results.push(result)
-    console.log(
-      `[run-all] Meetup: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
-    )
-  } else {
-    console.warn('[run-all] Meetup source not found or inactive — skipping')
   }
 
-  // --- Eventbrite scraper ---
-  const eventbriteSourceId = await getActiveSourceId('Eventbrite')
-  if (eventbriteSourceId) {
-    console.log('[run-all] Starting Eventbrite scraper ingestion...')
-    const adapter = new EventbriteScraperAdapter(eventbriteSourceId)
-    const result = await ingestSource(adapter)
-    results.push(result)
-    console.log(
-      `[run-all] Eventbrite: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
-    )
-  } else {
-    console.warn('[run-all] Eventbrite source not found or inactive — skipping')
-  }
+  const ok = results.filter((r) => r.status === 'success')
+  const failed = results.filter((r) => r.status === 'failed')
+  const partial = results.filter((r) => r.status === 'partial')
+  const totalFetched = results.reduce((sum, r) => sum + r.eventsFetched, 0)
+  const totalInserted = results.reduce((sum, r) => sum + r.eventsNew, 0)
 
-  // --- techSPARK scraper ---
-  const techSparkSourceId = await getActiveSourceId('techSPARK')
-  if (techSparkSourceId) {
-    console.log('[run-all] Starting techSPARK scraper ingestion...')
-    const adapter = new TechSparkScraperAdapter(techSparkSourceId)
-    const result = await ingestSource(adapter)
-    results.push(result)
-    console.log(
-      `[run-all] techSPARK: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
-    )
-  } else {
-    console.warn('[run-all] techSPARK source not found or inactive — skipping')
+  return {
+    results,
+    totalSources: results.length,
+    successfulSources: ok.length,
+    partialSources: partial.length,
+    failedSources: failed.length,
+    totalFetched,
+    totalInserted,
   }
-
-  // --- Engine Shed scraper ---
-  const engineShedSourceId = await getActiveSourceId('Engine Shed')
-  if (engineShedSourceId) {
-    console.log('[run-all] Starting Engine Shed scraper ingestion...')
-    const adapter = new EngineShedScraperAdapter(engineShedSourceId)
-    const result = await ingestSource(adapter)
-    results.push(result)
-    console.log(
-      `[run-all] Engine Shed: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
-    )
-  } else {
-    console.warn('[run-all] Engine Shed source not found or inactive — skipping')
-  }
-
-  // --- SETsquared scraper ---
-  const setsquaredSourceId = await getActiveSourceId('SETsquared Bristol')
-  if (setsquaredSourceId) {
-    console.log('[run-all] Starting SETsquared scraper ingestion...')
-    const adapter = new SETsquaredScraperAdapter(setsquaredSourceId)
-    const result = await ingestSource(adapter)
-    results.push(result)
-    console.log(
-      `[run-all] SETsquared: ${result.eventsNew} new, ${result.eventsSkipped} skipped, status: ${result.status}`
-    )
-  } else {
-    console.warn('[run-all] SETsquared source not found or inactive — skipping')
-  }
-
-  return results
 }
 
-export function summariseResults(results: IngestResult[]): void {
-  const totalFetched = results.reduce((sum, r) => sum + r.eventsFetched, 0)
-  const totalNew = results.reduce((sum, r) => sum + r.eventsNew, 0)
-  const totalSkipped = results.reduce((sum, r) => sum + r.eventsSkipped, 0)
-  const failed = results.filter((r) => r.status === 'failed')
+export async function runAllAdapters() {
+  return runAllIngestion()
+}
 
-  console.log('\n=== Ingestion Summary ===')
-  console.log(`Sources run:    ${results.length}`)
-  console.log(`Events fetched: ${totalFetched}`)
-  console.log(`Events new:     ${totalNew}`)
-  console.log(`Events skipped: ${totalSkipped}`)
-  if (failed.length > 0) {
-    console.log(`Failed sources: ${failed.map((r) => r.sourceName).join(', ')}`)
+export function summariseResults(summary: Awaited<ReturnType<typeof runAllIngestion>>): void {
+  console.log('='.repeat(60))
+  console.log('INGESTION SUMMARY')
+  console.log('='.repeat(60))
+  console.log(`Sources run: ${summary.totalSources}`)
+  console.log(`Success: ${summary.successfulSources}`)
+  console.log(`Partial: ${summary.partialSources}`)
+  console.log(`Failed: ${summary.failedSources}`)
+  console.log(`Fetched: ${summary.totalFetched}`)
+  console.log(`Inserted: ${summary.totalInserted}`)
+
+  if (summary.failedSources > 0) {
+    const failedNames = summary.results
+      .filter((r) => r.status === 'failed')
+      .map((r) => r.sourceName)
+    console.log(`Failed sources: ${failedNames.join(', ')}`)
   }
-  console.log('========================\n')
 }

@@ -1,17 +1,23 @@
 import Link from 'next/link'
 import type { Route } from 'next'
+import { isAdminAuthenticated } from '@/src/lib/admin-auth'
 
 const NAV_LINKS: { href: Route; label: string }[] = [
   { href: '/this-week', label: 'This Week' },
   { href: '/free-events', label: 'Free' },
   { href: '/ai-events', label: 'AI' },
-  { href: '/founder-events', label: 'Founders' },
 ]
 
 const FOOTER_LINKS: { href: Route; label: string }[] = [
   { href: '/this-week', label: 'This Week' },
   { href: '/free-events', label: 'Free Events' },
   { href: '/ai-events', label: 'AI Events' },
+  { href: '/blockchain-events', label: 'Blockchain' },
+  { href: '/creative-tech-events', label: 'Creative Tech' },
+  { href: '/green-tech-events', label: 'Green Tech' },
+  { href: '/cyber-events', label: 'Cyber Events' },
+  { href: '/networking-events', label: 'Networking Events' },
+  { href: '/talks-events', label: 'Talks & Panels' },
   { href: '/founder-events', label: 'Founder Events' },
 ]
 
@@ -19,7 +25,9 @@ interface Props {
   children: React.ReactNode
 }
 
-export function SiteLayout({ children }: Props) {
+export async function SiteLayout({ children }: Props) {
+  const isAdmin = await isAdminAuthenticated()
+
   return (
     <div className="min-h-screen flex flex-col bg-stone-50">
       {/* Dark header with red accent */}
@@ -44,12 +52,14 @@ export function SiteLayout({ children }: Props) {
             ))}
           </nav>
 
-          <Link
-            href="/admin"
-            className="text-xs text-gray-500 hover:text-gray-300 transition-colors shrink-0"
-          >
-            Admin
-          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="text-xs text-gray-500 hover:text-gray-300 transition-colors shrink-0"
+            >
+              Admin
+            </Link>
+          )}
         </div>
       </header>
 

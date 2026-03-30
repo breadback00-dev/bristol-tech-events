@@ -10,6 +10,12 @@ const STATIC_PAGES = [
   { url: `${BASE_URL}/free-events`, priority: '0.8', changefreq: 'daily' },
   { url: `${BASE_URL}/founder-events`, priority: '0.8', changefreq: 'daily' },
   { url: `${BASE_URL}/ai-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/blockchain-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/creative-tech-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/green-tech-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/cyber-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/networking-events`, priority: '0.8', changefreq: 'daily' },
+  { url: `${BASE_URL}/talks-events`, priority: '0.8', changefreq: 'daily' },
 ]
 
 export async function GET() {

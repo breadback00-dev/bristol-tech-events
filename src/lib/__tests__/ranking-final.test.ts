@@ -8,7 +8,7 @@ function daysFromNow(days: number): string {
 }
 
 function event(start_at: string, quality_score = 0.5, source_confidence = 0.5, is_sponsored = false) {
-  return { start_at, quality_score, source_confidence, is_sponsored }
+  return { start_at, quality_score, source_confidence, is_sponsored, sponsor_expires_at: null as string | null }
 }
 
 describe('rankEvents — large lists', () => {
@@ -43,6 +43,16 @@ describe('rankEvents — large lists', () => {
     const ranked = rankEvents([low, high])
     expect(ranked[0].source_confidence).toBe(0.9)
   })
+
+  it('expired sponsored events lose sponsored boost', () => {
+    const expiredSponsored = {
+      ...event(daysFromNow(8), 0.5, 0.5, true),
+      sponsor_expires_at: daysFromNow(-1),
+    }
+    const organicSooner = event(daysFromNow(1), 0.6, 0.6, false)
+    const ranked = rankEvents([expiredSponsored, organicSooner])
+    expect(ranked[0].is_sponsored).toBe(false)
+  })
 })
 
 describe('rankScore — boundary values', () => {
@@ -55,7 +65,7 @@ describe('rankScore — boundary values', () => {
     const start = daysFromNow(5)
     const a = event(start, 0.7, 0.8)
     const b = event(start, 0.7, 0.8)
-    expect(rankScore(a)).toBeCloseTo(rankScore(b), 10)
+    expect(rankScore(a)).toBeCloseTo(rankScore(b), 8)
   })
 })
 

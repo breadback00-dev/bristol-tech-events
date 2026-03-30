@@ -22,28 +22,32 @@ describe('sendWeeklyDigest', () => {
     expect(result).toEqual({ sent: 0, failed: 0 })
   })
 
-  it('sends all recipients in a single batch when under 50', async () => {
+  it('sends personalized digest per recipient with unsubscribe link', async () => {
     const { Resend } = await import('resend')
     const { sendWeeklyDigest } = await import('../resend-client')
 
     const mockSend = vi.fn().mockResolvedValue({})
     vi.mocked(Resend).mockImplementation(() => ({ emails: { send: mockSend } }) as never)
 
-    const digest = { subject: 'Weekly Digest', html: '<p>Hi</p>', eventCount: 3, weekStart: new Date(), weekEnd: new Date() }
-    const recipients = ['a@example.com', 'b@example.com', 'c@example.com']
+    const digest = { subject: 'Weekly Digest', html: '<p>Hi {{unsubscribe_url}}</p>', eventCount: 3, weekStart: new Date(), weekEnd: new Date() }
+    const recipients = [
+      { email: 'a@example.com', unsubscribeToken: 'token-a' },
+      { email: 'b@example.com', unsubscribeToken: 'token-b' },
+      { email: 'c@example.com', unsubscribeToken: 'token-c' },
+    ]
     const result = await sendWeeklyDigest(digest, recipients)
 
-    expect(mockSend).toHaveBeenCalledTimes(1)
+    expect(mockSend).toHaveBeenCalledTimes(3)
     expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({
-      to: recipients,
+      to: 'a@example.com',
       subject: 'Weekly Digest',
-      html: '<p>Hi</p>',
+      html: expect.stringContaining('unsubscribe_token=token-a'),
     }))
     expect(result.sent).toBe(3)
     expect(result.failed).toBe(0)
   })
 
-  it('splits into multiple batches when recipients exceed 50', async () => {
+  it('sends one message per recipient for larger recipient lists', async () => {
     const { Resend } = await import('resend')
     const { sendWeeklyDigest } = await import('../resend-client')
 
@@ -51,32 +55,39 @@ describe('sendWeeklyDigest', () => {
     vi.mocked(Resend).mockImplementation(() => ({ emails: { send: mockSend } }) as never)
 
     const digest = { subject: 'Digest', html: '<p>content</p>', eventCount: 1, weekStart: new Date(), weekEnd: new Date() }
-    const recipients = Array.from({ length: 110 }, (_, i) => `user${i}@example.com`)
+    const recipients = Array.from({ length: 110 }, (_, i) => ({
+      email: `user${i}@example.com`,
+      unsubscribeToken: `token-${i}`,
+    }))
     const result = await sendWeeklyDigest(digest, recipients)
 
-    expect(mockSend).toHaveBeenCalledTimes(3) // 50 + 50 + 10
+    expect(mockSend).toHaveBeenCalledTimes(110)
     expect(result.sent).toBe(110)
     expect(result.failed).toBe(0)
   })
 
-  it('counts failed recipients when a batch throws', async () => {
+  it('counts failed recipients when sends throw', async () => {
     const { Resend } = await import('resend')
     const { sendWeeklyDigest } = await import('../resend-client')
 
     const mockSend = vi.fn()
-      .mockResolvedValueOnce({}) // first batch succeeds
-      .mockRejectedValueOnce(new Error('rate limit')) // second batch fails
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error('rate limit'))
+      .mockResolvedValue({})
 
     vi.mocked(Resend).mockImplementation(() => ({ emails: { send: mockSend } }) as never)
 
     const digest = { subject: 'Digest', html: '<p>content</p>', eventCount: 1, weekStart: new Date(), weekEnd: new Date() }
-    const recipients = Array.from({ length: 70 }, (_, i) => `user${i}@example.com`)
+    const recipients = Array.from({ length: 3 }, (_, i) => ({
+      email: `user${i}@example.com`,
+      unsubscribeToken: `token-${i}`,
+    }))
 
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const result = await sendWeeklyDigest(digest, recipients)
 
-    expect(result.sent).toBe(50)
-    expect(result.failed).toBe(20)
+    expect(result.sent).toBe(2)
+    expect(result.failed).toBe(1)
     expect(consoleSpy).toHaveBeenCalled()
   })
 
@@ -85,7 +96,7 @@ describe('sendWeeklyDigest', () => {
     vi.resetModules()
     const { sendWeeklyDigest } = await import('../resend-client')
     const digest = { subject: 'Digest', html: '<p>content</p>', eventCount: 1, weekStart: new Date(), weekEnd: new Date() }
-    await expect(sendWeeklyDigest(digest, ['a@example.com'])).rejects.toThrow('RESEND_API_KEY')
+    await expect(sendWeeklyDigest(digest, [{ email: 'a@example.com', unsubscribeToken: 'abc' }])).rejects.toThrow('RESEND_API_KEY')
     process.env.RESEND_API_KEY = 'test-key'
   })
 })

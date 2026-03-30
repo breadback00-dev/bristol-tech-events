@@ -28,7 +28,7 @@ export default async function AiEventsPage() {
             <h1 className="text-2xl font-extrabold text-gray-900">Bristol AI Events</h1>
           </div>
           <p className="text-sm text-gray-500 pl-3">
-            AI, machine learning, and data science meetups in Bristol
+            AI, machine learning, LLM, MLOps, NLP, and data science events in Bristol
           </p>
           {events.length > 0 && (
             <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mt-3 pl-3">

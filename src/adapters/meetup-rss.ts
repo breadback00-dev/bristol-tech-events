@@ -1,34 +1,57 @@
 import { BaseAdapter } from './base'
 import type { RawEvent } from '@/src/types'
 
+export interface MeetupGroupConfig {
+  slug: string
+  tags: string[]
+  venueCity?: string
+}
+
+const BRISTOL_CITY = 'Bristol'
+const BATH_CITY = 'Bath'
+
 // Verified active Bristol tech Meetup groups — March 2026
 // To add a group: append to this array with slug and category tag
-export const BRISTOL_MEETUP_GROUPS = [
+export const BRISTOL_MEETUP_GROUPS: readonly MeetupGroupConfig[] = [
   // General / Developer
-  { slug: 'codehub-bristol', tags: ['meetup'] },
+  { slug: 'codehub-bristol', tags: ['meetup', 'workshop'], venueCity: BRISTOL_CITY },
+  { slug: 'software-crafters-bristol', tags: ['meetup', 'workshop'], venueCity: BRISTOL_CITY },
+  { slug: 'ibm-code-bristol', tags: ['meetup', 'workshop'], venueCity: BRISTOL_CITY },
   // JavaScript / Frontend
-  { slug: 'southwest-js', tags: ['meetup'] },
-  { slug: 'php-sw', tags: ['meetup'] },
+  { slug: 'southwest-js', tags: ['meetup'], venueCity: BRISTOL_CITY },
+  { slug: 'php-sw', tags: ['meetup'], venueCity: BRISTOL_CITY },
   // AI / ML / Data
-  { slug: 'databristol', tags: ['meetup', 'ai'] },
-  { slug: 'pydata-bristol', tags: ['meetup', 'ai'] },
-  { slug: 'bristol-machine-learning', tags: ['meetup', 'ai'] },
-  { slug: 'bristol-data-science-and-machine-learning-study-group', tags: ['meetup', 'ai'] },
-  { slug: 'bristol-ai-brainwave', tags: ['meetup', 'ai'] },
-  { slug: 'bristol-data-intelligence-network', tags: ['meetup', 'ai'] },
-  { slug: 'mindstone-bristol-ai-meetup', tags: ['meetup', 'ai'] },
+  { slug: 'databristol', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'pydata-bristol', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-machine-learning', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-data-science-and-machine-learning-study-group', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-ai-brainwave', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-data-intelligence-network', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
+  { slug: 'mindstone-bristol-ai-meetup', tags: ['meetup', 'ai'], venueCity: BRISTOL_CITY },
   // Design / UX
-  { slug: 'swux-meetup-com', tags: ['meetup'] },
+  { slug: 'swux-meetup-com', tags: ['meetup'], venueCity: BRISTOL_CITY },
   // DevOps / Cloud
-  { slug: 'aws-user-group-bristol', tags: ['meetup'] },
+  { slug: 'aws-user-group-bristol', tags: ['meetup'], venueCity: BRISTOL_CITY },
   // Data
-  { slug: 'south-west-data', tags: ['meetup'] },
+  { slug: 'south-west-data', tags: ['meetup'], venueCity: BRISTOL_CITY },
   // Product / Founder
-  { slug: 'producttank-bristol', tags: ['meetup', 'founder'] },
+  { slug: 'producttank-bristol', tags: ['meetup', 'founder'], venueCity: BRISTOL_CITY },
+  // Blockchain / Web3
+  { slug: 'offchain-bristol', tags: ['meetup', 'blockchain'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-crypto-web3-meetup-group', tags: ['meetup', 'blockchain'], venueCity: BRISTOL_CITY },
   // Women in Tech
-  { slug: 'Womens-Tech-Hub-Bristol', tags: ['meetup'] },
+  { slug: 'Womens-Tech-Hub-Bristol', tags: ['meetup'], venueCity: BRISTOL_CITY },
   // Green Tech
-  { slug: 'greentech-south-west', tags: ['meetup', 'green-tech'] },
+  { slug: 'greentech-south-west', tags: ['meetup', 'green-tech'], venueCity: BRISTOL_CITY },
+  // Hidden-signal Bristol community groups
+  { slug: 'techie-brekkie', tags: ['meetup', 'talks', 'networking'], venueCity: BRISTOL_CITY },
+  { slug: 'the-bristol-tech-symposium', tags: ['meetup', 'talks', 'networking'], venueCity: BRISTOL_CITY },
+  { slug: 'es/tech-ethics-bristol', tags: ['meetup', 'ai', 'talks'], venueCity: BRISTOL_CITY },
+  { slug: 'bristol-technology-group', tags: ['meetup', 'networking'], venueCity: BRISTOL_CITY },
+] as const
+
+export const BATH_MEETUP_GROUPS: readonly MeetupGroupConfig[] = [
+  { slug: 'bathspark', tags: ['meetup'], venueCity: BATH_CITY },
 ] as const
 
 // The source ID for Meetup in the sources table
@@ -86,19 +109,29 @@ function parseDate(pubDate: string): string {
 
 export class MeetupRssAdapter extends BaseAdapter {
   readonly sourceId: string
-  readonly sourceName = 'Meetup (RSS)'
+  readonly sourceName: string
   private readonly delayMs: number
+  private readonly groups: readonly MeetupGroupConfig[]
 
-  constructor(sourceId: string, options: { delayMs?: number } = {}) {
+  constructor(
+    sourceId: string,
+    options: {
+      delayMs?: number
+      groups?: readonly MeetupGroupConfig[]
+      sourceName?: string
+    } = {}
+  ) {
     super()
     this.sourceId = sourceId
     this.delayMs = options.delayMs ?? 500
+    this.groups = options.groups ?? BRISTOL_MEETUP_GROUPS
+    this.sourceName = options.sourceName ?? 'Meetup (RSS)'
   }
 
   async fetchEvents(): Promise<RawEvent[]> {
     const allRawEvents: RawEvent[] = []
 
-    for (const group of BRISTOL_MEETUP_GROUPS) {
+    for (const group of this.groups) {
       const rssUrl = `https://www.meetup.com/${group.slug}/events/rss/`
 
       let xml: string
@@ -142,6 +175,7 @@ export class MeetupRssAdapter extends BaseAdapter {
             source_url: item.link,
             start_at: parseDate(item.pubDate),
             description: item.description,
+            venue_city: group.venueCity ?? null,
             group_slug: group.slug,
             tags: group.tags,
           }
@@ -157,6 +191,16 @@ export class MeetupRssAdapter extends BaseAdapter {
     }
 
     return allRawEvents
+  }
+}
+
+export class BathMeetupRssAdapter extends MeetupRssAdapter {
+  constructor(sourceId: string, options: { delayMs?: number } = {}) {
+    super(sourceId, {
+      ...options,
+      groups: BATH_MEETUP_GROUPS,
+      sourceName: 'Meetup (Bath RSS)',
+    })
   }
 }
 

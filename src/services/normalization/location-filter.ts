@@ -1,27 +1,28 @@
-/**
- * Bristol location filter.
- * Determines whether a raw event belongs in Bristol Tech Events.
- *
- * Strategy (in order):
- * 1. Explicit city field = "Bristol" → keep
- * 2. Postcode starts with BS → keep
- * 3. Venue name matches known Bristol venues → keep
- * 4. Title/description contains Bristol → keep (with lower confidence)
- * 5. Anything else → discard
- */
-
-// BS postcodes cover Greater Bristol area
+// BS postcodes cover Greater Bristol area.
 const BRISTOL_POSTCODE_PREFIX = /^BS\d/i
 
-// Non-Bristol cities that Eventbrite lumps into "Bristol" search
+const PLACE_FROM_CITY: Record<string, 'bristol' | 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'> = {
+  bristol: 'bristol',
+  bath: 'bath',
+  cheltenham: 'cheltenham',
+  cardiff: 'cardiff',
+  swindon: 'swindon',
+  newport: 'newport',
+}
+
+const PLACE_FROM_POSTCODE_PREFIX: Record<string, 'bristol' | 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'> = {
+  BS: 'bristol',
+  BA: 'bath',
+  GL: 'cheltenham',
+  CF: 'cardiff',
+  SN: 'swindon',
+  NP: 'newport',
+}
+
 const EXCLUDED_CITIES = new Set([
-  'cardiff', 'bath', 'cheltenham', 'gloucester', 'swindon',
-  'newport', 'exeter', 'taunton', 'salisbury', 'reading',
+  'gloucester', 'exeter', 'taunton', 'salisbury', 'reading',
   'oxford', 'birmingham', 'london', 'online', 'virtual',
 ])
-
-// Postcodes that are definitely NOT Bristol
-const EXCLUDED_POSTCODE_PREFIXES = ['CF', 'BA', 'GL', 'SN', 'NP', 'EX', 'TA', 'SP']
 
 // Known Bristol venues — add to this list as new venues are discovered
 const KNOWN_BRISTOL_VENUES = new Set([
@@ -58,10 +59,9 @@ const KNOWN_BRISTOL_VENUES = new Set([
   'lloyds bank', // Bristol HQ
 ])
 
-// Bristol-specific text signals in title/description
 const BRISTOL_TEXT_SIGNALS = [
   /\bbristol\b/i,
-  /\bbs[0-9]\b/i,       // BS1, BS8 etc in text
+  /\bbs[0-9]\b/i,
   /temple meads/i,
   /aztec west/i,
   /clifton/i,
@@ -71,9 +71,27 @@ const BRISTOL_TEXT_SIGNALS = [
   /stokes croft/i,
 ]
 
+const NEAR_BRISTOL_TEXT_SIGNALS: Array<{
+  place: 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'
+  pattern: RegExp
+}> = [
+  { place: 'bath', pattern: /\bbath\b/i },
+  { place: 'cheltenham', pattern: /\bcheltenham\b/i },
+  { place: 'cardiff', pattern: /\bcardiff\b/i },
+  { place: 'swindon', pattern: /\bswindon\b/i },
+  { place: 'newport', pattern: /\bnewport\b/i },
+]
+
+export type GeoScope = 'bristol' | 'near_bristol'
+export type GeoPlace = 'bristol' | 'bath' | 'cheltenham' | 'cardiff' | 'swindon' | 'newport'
+
 export type LocationDecision =
-  | { keep: true; confidence: 'high' | 'medium'; reason: string }
+  | { keep: true; confidence: 'high' | 'medium'; reason: string; geo_scope: GeoScope; geo_place: GeoPlace }
   | { keep: false; reason: string }
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 export function decideBristolLocation(event: {
   venue_city?: string | null
@@ -95,48 +113,86 @@ export function decideBristolLocation(event: {
     return { keep: false, reason: 'Online event — no Bristol location' }
   }
 
-  // Explicitly excluded postcode prefixes
-  for (const prefix of EXCLUDED_POSTCODE_PREFIXES) {
-    if (postcode.startsWith(prefix)) {
-      return { keep: false, reason: `Postcode ${postcode} is not Bristol (${prefix} area)` }
+  const postcodePrefix = postcode.slice(0, 2)
+  if (postcodePrefix in PLACE_FROM_POSTCODE_PREFIX) {
+    const place = PLACE_FROM_POSTCODE_PREFIX[postcodePrefix]
+    if (!place) {
+      return { keep: false, reason: `Location "${postcode}" not in Bristol/Near Bristol target set` }
+    }
+    return {
+      keep: true,
+      confidence: 'high',
+      geo_scope: place === 'bristol' ? 'bristol' : 'near_bristol',
+      geo_place: place,
+      reason: `${place} postcode: ${postcode}`,
     }
   }
 
-  // Explicitly excluded cities
+  // Explicitly excluded cities.
   if (city && EXCLUDED_CITIES.has(city)) {
     return { keep: false, reason: `City "${city}" is not Bristol` }
   }
 
-  // City is explicitly Bristol
-  if (city === 'bristol') {
-    return { keep: true, confidence: 'high', reason: 'City field = Bristol' }
+  if (city in PLACE_FROM_CITY) {
+    const place = PLACE_FROM_CITY[city]
+    if (!place) {
+      return { keep: false, reason: `Location "${city}" not in Bristol/Near Bristol target set` }
+    }
+    return {
+      keep: true,
+      confidence: 'high',
+      geo_scope: place === 'bristol' ? 'bristol' : 'near_bristol',
+      geo_place: place,
+      reason: `City field = ${city}`,
+    }
   }
 
-  // Bristol postcode
   if (postcode && BRISTOL_POSTCODE_PREFIX.test(postcode)) {
-    return { keep: true, confidence: 'high', reason: `Bristol postcode: ${postcode}` }
+    return { keep: true, confidence: 'high', geo_scope: 'bristol', geo_place: 'bristol', reason: `Bristol postcode: ${postcode}` }
   }
 
-  // Known Bristol venue
   if (venueName) {
     for (const known of KNOWN_BRISTOL_VENUES) {
-      if (venueName.includes(known)) {
-        return { keep: true, confidence: 'high', reason: `Known Bristol venue: ${event.venue_name}` }
+      const knownPattern = new RegExp(`(?:^|\\b)${escapeRegex(known)}(?:\\b|$)`, 'i')
+      if (knownPattern.test(venueName)) {
+        return {
+          keep: true,
+          confidence: 'high',
+          geo_scope: 'bristol',
+          geo_place: 'bristol',
+          reason: `Known Bristol venue: ${event.venue_name}`,
+        }
       }
     }
   }
 
-  // Bristol signal in title or description
   for (const signal of BRISTOL_TEXT_SIGNALS) {
     if (signal.test(title) || signal.test(searchText)) {
-      return { keep: true, confidence: 'medium', reason: `Bristol signal in text: "${signal.source}"` }
+      return {
+        keep: true,
+        confidence: 'medium',
+        geo_scope: 'bristol',
+        geo_place: 'bristol',
+        reason: `Bristol signal in text: "${signal.source}"`,
+      }
     }
   }
 
-  // No positive Bristol signal and no city/postcode to confirm
-  if (!city && !postcode) {
-    return { keep: false, reason: 'No location data and no Bristol text signals' }
+  for (const signal of NEAR_BRISTOL_TEXT_SIGNALS) {
+    if (signal.pattern.test(title) || signal.pattern.test(searchText)) {
+      return {
+        keep: true,
+        confidence: 'medium',
+        geo_scope: 'near_bristol',
+        geo_place: signal.place,
+        reason: `${signal.place} signal in text`,
+      }
+    }
   }
 
-  return { keep: false, reason: `Location "${city || postcode}" not confirmed as Bristol` }
+  if (!city && !postcode) {
+    return { keep: false, reason: 'No location data and no Bristol/Near Bristol text signals' }
+  }
+
+  return { keep: false, reason: `Location "${city || postcode}" not in Bristol/Near Bristol target set` }
 }
